@@ -686,7 +686,7 @@ app.post('/api/graphic-cards/:id/comments', async (req, res) => {
     const comment = {
       id: crypto.randomUUID(),
       text: text.trim(),
-      authorName: typeof authorName === 'string' && authorName.trim() ? authorName.trim() : 'Unknown',
+      authorName: res.locals.dashboardDisplayName || (typeof authorName === 'string' && authorName.trim() ? authorName.trim() : 'Unknown'),
       createdAt: new Date().toISOString(),
     };
     const comments = [...(Array.isArray(card.comments) ? card.comments : []), comment];
@@ -756,7 +756,10 @@ app.patch('/api/cards/:id', async (req, res) => {
       data.comments = comments.map((c) => {
         const isRealImage = isBase64Image(c.authorImage);
         const existing = existingComments.find((e) => e.id === c.id);
-        return { id: c.id, text: c.text.trim(), authorName: c.authorName.trim(), authorImage: isRealImage ? c.authorImage : (existing ? existing.authorImage : null), createdAt: c.createdAt || new Date().toISOString() };
+        const authorName = res.locals.dashboardDisplayName
+          ? existing?.authorName || res.locals.dashboardDisplayName
+          : c.authorName.trim();
+        return { id: c.id, text: c.text.trim(), authorName, authorImage: isRealImage ? c.authorImage : (existing ? existing.authorImage : null), createdAt: c.createdAt || new Date().toISOString() };
       });
     }
     let enteringPublished = false;
@@ -1991,7 +1994,8 @@ app.get('/api/website-issues', async (req, res) => {
 });
 
 app.post('/api/website-issues/:entryId', async (req, res) => {
-  const { text, authorName, authorImage } = req.body;
+  const { text, authorImage } = req.body;
+  const authorName = res.locals.dashboardDisplayName || req.body.authorName;
   if (!text || typeof text !== 'string' || !text.trim()) return res.status(400).json({ error: 'text is required' });
   if (!authorName || typeof authorName !== 'string' || !authorName.trim()) return res.status(400).json({ error: 'authorName is required' });
   try {
@@ -2010,7 +2014,8 @@ app.post('/api/website-issues/:entryId', async (req, res) => {
 });
 
 app.post('/api/website-issues/:entryId/:issueId/comments', async (req, res) => {
-  const { text, authorName, authorImage, link } = req.body;
+  const { text, authorImage, link } = req.body;
+  const authorName = res.locals.dashboardDisplayName || req.body.authorName;
   if (!text || typeof text !== 'string' || !text.trim()) return res.status(400).json({ error: 'text is required' });
   if (!authorName || typeof authorName !== 'string' || !authorName.trim()) return res.status(400).json({ error: 'authorName is required' });
   try {
@@ -2150,7 +2155,12 @@ app.get('/api/profiles', async (req, res) => {
         }
       });
     });
-    res.json([...profiles, ...extras]);
+    const unique = new Map();
+    for (const profile of [...profiles, ...extras]) {
+      const key = profile.name.trim().normalize('NFC').toLowerCase();
+      if (!unique.has(key)) unique.set(key, profile);
+    }
+    res.json([...unique.values()]);
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 

@@ -71,6 +71,8 @@ let lastSignature = null;
 let currentComments = [];
 
 function getMyName() {
+  const websiteAccountName = document.querySelector('meta[name="dashboard-account"]')?.content;
+  if (websiteAccountName) return websiteAccountName;
   try {
     const profile = JSON.parse(localStorage.getItem('dashboard_profile'));
     if (profile && profile.name) return profile.name;

@@ -39,6 +39,11 @@
   <script src="shell.js?v=20261120c"></script>
 
   <dialog id="profileDialog">
+    <form id="websiteAccountForm" method="dialog" hidden>
+      <h3>บัญชีเว็บไซต์ Tasaki</h3>
+      <p id="websiteAccountName"></p>
+      <div class="dialog-actions"><button type="submit">ปิด</button></div>
+    </form>
     <form id="profileForm">
       <h3>Your Profile</h3>
       <div class="profile-avatar-picker">
@@ -264,7 +269,7 @@
   </dialog>
 
   <div id="toastContainer" class="toast-container"></div>
-  <script src="app.js?v=20261120-todo3"></script>
+  <script src="app.js?v=20261130-account"></script>
   <script src="tab-tracker.js"></script>
 <script src="sync-alert.js?v=20261123"></script>
 </body>

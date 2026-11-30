@@ -28,6 +28,8 @@ document.addEventListener('visibilitychange', () => {
 });
 
 function loadProfile() {
+  const websiteAccountName = document.querySelector('meta[name="dashboard-account"]')?.content;
+  if (websiteAccountName) return { name: websiteAccountName };
   try { return JSON.parse(localStorage.getItem('dashboard_profile')) || {}; } catch { return {}; }
 }
 

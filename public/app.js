@@ -194,8 +194,10 @@ let shootDateClearRequested = false;
 let pendingTodos = [];
 let pendingComments = [];
 let profilePendingImageDataUrl = null;
+const websiteAccountName = document.querySelector('meta[name="dashboard-account"]')?.content;
 
 function loadProfile() {
+  if (websiteAccountName) return { name: websiteAccountName };
   try { return JSON.parse(localStorage.getItem('dashboard_profile')) || {}; } catch { return {}; }
 }
 function saveProfile(p) { localStorage.setItem('dashboard_profile', JSON.stringify(p)); }
@@ -223,6 +225,16 @@ function initProfileUI() {
   renderAvatar(commentAuthorAvatar, profile.name, profile.imageUrl);
 }
 initProfileUI();
+
+if (websiteAccountName) {
+  const label = `บัญชีเว็บไซต์ Tasaki ${websiteAccountName}`;
+  profileBtn.title = label;
+  profileBtn.setAttribute('aria-label', label);
+  profileForm.hidden = true;
+  profileDialog.querySelector('.profile-switcher').hidden = true;
+  document.getElementById('websiteAccountName').textContent = websiteAccountName;
+  document.getElementById('websiteAccountForm').hidden = false;
+}
 
 const profileSwitcherList = document.getElementById('profileSwitcherList');
 const profileAddName = document.getElementById('profileAddName');
@@ -296,6 +308,10 @@ profileAddName.addEventListener('keydown', (e) => {
 });
 
 profileBtn.addEventListener('click', () => {
+  if (websiteAccountName) {
+    profileDialog.showModal();
+    return;
+  }
   const profile = loadProfile();
   profileNameInput.value = profile.name || '';
   profilePendingImageDataUrl = null;
@@ -1563,6 +1579,7 @@ async function fetchTeamProfiles() {
 fetchTeamProfiles();
 
 (function registerExistingProfile() {
+  if (websiteAccountName) return;
   const profile = loadProfile();
   if (profile.name) {
     fetch('/api/profiles', {

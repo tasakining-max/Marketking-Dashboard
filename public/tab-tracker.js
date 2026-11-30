@@ -17,7 +17,7 @@
   try { profile = JSON.parse(localStorage.getItem('dashboard_profile')); } catch { /* ignore */ }
   // No profile picked on this device: still recorded, as "ไม่ระบุชื่อ" plus a short
   // random device code so one unknown device stays one line.
-  let name = profile && profile.name;
+  let name = document.querySelector('meta[name="dashboard-account"]')?.content || profile?.name;
   if (!name) {
     let code = '';
     try {
