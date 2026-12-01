@@ -424,6 +424,10 @@ async function postTikTokLeg(card) {
   }
   try {
     const r = await postTikTokVideo(prisma, { filePath: path.join(__dirname, 'public', card.videoUrl), caption: card.caption, mimeType: card.videoMimeType });
+    if (r.draft) {
+      await logAutoPostAttempt(card, dest, 'manual', { errorMessage: 'ส่งคลิปเข้าแอป TikTok เป็นฉบับร่างแล้ว — เปิดแอป TikTok ใส่แคปชันแล้วกดโพสต์เอง (โพสต์ตรงได้หลังผ่านการตรวจแอปของ TikTok)' });
+      return;
+    }
     await logAutoPostAttempt(card, dest, 'success', {
       postUrl: r.postUrl,
       errorMessage: r.privacy === 'PUBLIC_TO_EVERYONE' ? null : `โพสต์แบบ ${r.privacy} (ยังไม่ผ่านการตรวจแอปของ TikTok)`,
