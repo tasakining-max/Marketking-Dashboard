@@ -697,6 +697,15 @@ function resultView(task, editable) {
           r.highlights?.length ? h('div', {}, h('strong', {}, 'ที่น่าสนใจ'), h('ul', {}, ...r.highlights.map((x) => h('li', {}, x)))) : null,
           r.suggestions?.length ? h('div', {}, h('strong', {}, 'ข้อเสนอ'), h('ul', {}, ...r.suggestions.map((x) => h('li', {}, x)))) : null) : null);
     case 'catalog':
+      if (r.mode === 'onedrive') return h('div', { class: 'team-result' },
+        h('p', { class: 'team-muted' }, `📂 ${r.rel} · ${(r.products || []).map((p) => p.model).join(', ')}`),
+        h('p', {}, r.summary || 'ไฟล์ใน OneDrive ต่างจาก Catalog บนเว็บ'),
+        h('p', { class: 'team-muted' }, `แก้ใน OneDrive ${timeText(r.odAt)} · ไฟล์บนเว็บอัปโหลด ${r.webAt ? timeText(r.webAt) : 'ไม่ทราบเวลา'}${r.webAt && r.webAt > r.odAt ? ' (ไฟล์บนเว็บใหม่กว่า เช็กก่อนอนุมัติ)' : ''}`),
+        r.onlyOneDrive ? h('p', {}, h('strong', {}, 'มีในไฟล์ OneDrive: '), r.onlyOneDrive) : null,
+        r.onlyWeb ? h('p', {}, h('strong', {}, 'มีในไฟล์บนเว็บ: '), r.onlyWeb) : null,
+        h('p', {}, h('a', { href: r.manualUrl ? `https://www.tasaki.co.th${r.manualUrl}` : '#', target: '_blank', rel: 'noopener' }, '📄 เปิด Catalog บนเว็บ')),
+        r.uploaded ? h('p', {}, h('strong', {}, `✅ เปลี่ยนไฟล์บนเว็บแล้ว (${r.uploaded.models.join(', ')}) แคทซิงก์สเปกต่อแล้ว`))
+          : h('p', { class: 'team-muted' }, '⬆️ กดอนุมัติ = เปลี่ยนไฟล์บนเว็บเป็นไฟล์นี้ แล้วแคทซิงก์สเปกต่อทันที (ย้อนกลับได้)'));
       return h('div', { class: 'team-result' },
         h('p', { class: 'team-muted' }, `${(r.products || []).map((p) => p.model).join(', ')} · ${r.reason || ''} · เทียบ ${r.rowsCompared || 0} แถว`),
         r.summary ? h('p', {}, r.summary) : null,
@@ -1628,7 +1637,7 @@ function renderChatActions() {
       const catalogApplied = task.agent === 'catalog' && task.status === 'done' && ((r.changes || []).length || r.uploaded);
       const label = r.superseded ? '🔁 ปิดแล้ว มีงานตรวจใหม่แทน'
         : r.reverted ? `↩️ ย้อนกลับแล้ว (${r.reverted.values} ค่า${r.reverted.pdf ? ' + ไฟล์ Catalog' : ''})`
-          : catalogApplied ? '✓ อัปเดตเว็บอัตโนมัติแล้ว'
+          : catalogApplied ? (r.mode === 'onedrive' ? '✓ เปลี่ยนไฟล์บนเว็บแล้ว' : '✓ อัปเดตเว็บอัตโนมัติแล้ว')
             : { done: '✓ อนุมัติแล้ว', rejected: '✕ ไม่อนุมัติ', queued: '⏳ รอคิว (กำลังแก้/ทำต่อ)', running: '⏳ กำลังทำ…', waiting: '⏳ รอไฟล์สินค้า' }[task.status];
       // แคท updates the website on its own; this undoes one job if it was wrong.
       const undo = catalogApplied && !r.reverted && state.runner ? h('button', {
