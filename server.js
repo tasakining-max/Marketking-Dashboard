@@ -359,8 +359,14 @@ async function postDueScheduledStories() {
     where: { column: 'published', scheduledPublishAt: { lte: nowIso }, videoUrl: { not: null } },
   });
   for (const card of dueCards) {
-    // Clear first so a slow request can't get picked up twice by the next tick.
-    await prisma.card.update({ where: { id: card.id }, data: { scheduledPublishAt: null } }).catch(() => {});
+    // The Mac copy and the server copy both run this loop against one shared
+    // DB, and a video file only lives on the machine it was uploaded to — so
+    // leave cards whose file isn't here for the other copy.
+    if (!fs.existsSync(path.join(__dirname, 'public', card.videoUrl))) continue;
+    // Claim atomically (only one copy's updateMany can match) so a card is
+    // never posted twice, by two copies or by two slow ticks.
+    const claimed = await prisma.card.updateMany({ where: { id: card.id, scheduledPublishAt: { not: null } }, data: { scheduledPublishAt: null } }).catch(() => ({ count: 0 }));
+    if (claimed.count !== 1) continue;
     invalidateCache('cards');
     try {
       await uploadFacebookReelOrStory(card, 'story');
