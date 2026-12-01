@@ -292,6 +292,9 @@ async function postToFacebook(card) {
   } else {
     await postInstagramLeg(card);
   }
+
+  // YouTube schedules natively, so it's uploaded now either way.
+  await postYouTubeLeg(card, scheduledPublishTime);
 }
 
 // Instagram Reel via the Content Publishing API, uploading the file straight to
@@ -335,6 +338,72 @@ async function postInstagramReel(card) {
   if (pub.error) throw new Error(pub.error.message);
   const info = await (await fetch(`https://graph.facebook.com/${GRAPH_VERSION}/${pub.id}?fields=permalink&access_token=${token}`)).json();
   return { postUrl: info.permalink || null };
+}
+
+// YouTube Shorts via the YouTube Data API (resumable upload). Only for cards
+// whose platforms include "youtube", once scripts/youtube-auth.mjs has stored
+// YT_CLIENT_ID / YT_CLIENT_SECRET / YT_REFRESH_TOKEN. A vertical clip under
+// 3 minutes becomes a Short automatically. Scheduling is native (publishAt).
+// Until the Google project passes YouTube's API audit, uploads stay private.
+const YT_ENABLED = () => Boolean(process.env.YT_CLIENT_ID && process.env.YT_CLIENT_SECRET && process.env.YT_REFRESH_TOKEN);
+
+async function youtubeAccessToken() {
+  const r = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    body: new URLSearchParams({
+      client_id: process.env.YT_CLIENT_ID,
+      client_secret: process.env.YT_CLIENT_SECRET,
+      refresh_token: process.env.YT_REFRESH_TOKEN,
+      grant_type: 'refresh_token',
+    }),
+  });
+  const j = await r.json();
+  if (!j.access_token) throw new Error(`ล็อกอิน YouTube ไม่ผ่าน (${j.error_description || j.error || r.status}) — รัน scripts/youtube-auth.mjs ใหม่`);
+  return j.access_token;
+}
+
+async function postYouTubeShort(card, scheduledPublishTime = null) {
+  const token = await youtubeAccessToken();
+  const firstLine = (card.caption || '').split('\n').map((l) => l.trim()).find(Boolean) || card.title;
+  const title = firstLine.replace(/[<>]/g, '').slice(0, 100);
+  const status = scheduledPublishTime
+    ? { privacyStatus: 'private', publishAt: new Date(scheduledPublishTime * 1000).toISOString(), selfDeclaredMadeForKids: false }
+    : { privacyStatus: 'public', selfDeclaredMadeForKids: false };
+  const fileBuffer = fs.readFileSync(path.join(__dirname, 'public', card.videoUrl));
+  const init = await fetch('https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json; charset=UTF-8',
+      'X-Upload-Content-Type': card.videoMimeType || 'video/mp4',
+      'X-Upload-Content-Length': String(fileBuffer.length),
+    },
+    body: JSON.stringify({ snippet: { title, description: card.caption || '', categoryId: '22' }, status }),
+  });
+  const location = init.headers.get('location');
+  if (!init.ok || !location) {
+    const j = await init.json().catch(() => ({}));
+    throw new Error(`YouTube ไม่รับคลิป: ${j.error?.message || init.status}`);
+  }
+  const up = await fetch(location, { method: 'PUT', headers: { 'Content-Type': card.videoMimeType || 'video/mp4' }, body: fileBuffer });
+  const video = await up.json().catch(() => ({}));
+  if (!up.ok || !video.id) throw new Error(`อัปโหลด YouTube ไม่สำเร็จ: ${video.error?.message || up.status}`);
+  return { postUrl: `https://youtube.com/shorts/${video.id}` };
+}
+
+async function postYouTubeLeg(card, scheduledPublishTime = null) {
+  if (!(card.platforms || []).includes('youtube')) return;
+  const dest = { platform: 'youtube', placement: 'Shorts' };
+  if (!YT_ENABLED()) {
+    await logAutoPostAttempt(card, dest, 'failed', { errorMessage: 'ยังไม่ได้เชื่อม YouTube — รัน scripts/youtube-auth.mjs' });
+    return;
+  }
+  try {
+    const r = await postYouTubeShort(card, scheduledPublishTime);
+    await logAutoPostAttempt(card, dest, scheduledPublishTime ? 'scheduled' : 'success', { postUrl: r.postUrl });
+  } catch (e) {
+    await logAutoPostAttempt(card, dest, 'failed', { errorMessage: e.message });
+  }
 }
 
 async function postInstagramLeg(card) {
