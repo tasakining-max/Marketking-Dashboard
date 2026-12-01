@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import { setupPublicAccess } from './lib/publicAccess.js';
+import { postTikTokVideo, tiktokConfigured } from './lib/tiktok.js';
 import express from 'express';
 import fs from 'fs';
 import path from 'path';
@@ -295,6 +296,12 @@ async function postToFacebook(card) {
 
   // YouTube schedules natively, so it's uploaded now either way.
   await postYouTubeLeg(card, scheduledPublishTime);
+
+  if (scheduledPublishTime) {
+    if ((card.platforms || []).includes('tiktok')) await logAutoPostAttempt(card, { platform: 'tiktok', placement: 'Video' }, 'scheduled', {});
+  } else {
+    await postTikTokLeg(card);
+  }
 }
 
 // Instagram Reel via the Content Publishing API, uploading the file straight to
@@ -406,6 +413,26 @@ async function postYouTubeLeg(card, scheduledPublishTime = null) {
   }
 }
 
+// TikTok has no native scheduling: a scheduled card's TikTok leg is posted by
+// postDueScheduledStories() at the card's time, like Story and Instagram.
+async function postTikTokLeg(card) {
+  if (!(card.platforms || []).includes('tiktok')) return;
+  const dest = { platform: 'tiktok', placement: 'Video' };
+  if (!tiktokConfigured()) {
+    await logAutoPostAttempt(card, dest, 'failed', { errorMessage: 'ยังไม่ได้เชื่อม TikTok — รัน scripts/tiktok-auth.mjs' });
+    return;
+  }
+  try {
+    const r = await postTikTokVideo(prisma, { filePath: path.join(__dirname, 'public', card.videoUrl), caption: card.caption, mimeType: card.videoMimeType });
+    await logAutoPostAttempt(card, dest, 'success', {
+      postUrl: r.postUrl,
+      errorMessage: r.privacy === 'PUBLIC_TO_EVERYONE' ? null : `โพสต์แบบ ${r.privacy} (ยังไม่ผ่านการตรวจแอปของ TikTok)`,
+    });
+  } catch (e) {
+    await logAutoPostAttempt(card, dest, 'failed', { errorMessage: e.message });
+  }
+}
+
 async function postInstagramLeg(card) {
   const dest = { platform: 'instagram', placement: 'Reel' };
   try {
@@ -444,6 +471,7 @@ async function postDueScheduledStories() {
       await logAutoPostAttempt(card, { platform: 'facebook', placement: 'Story' }, 'failed', { errorMessage: e.message });
     }
     await postInstagramLeg(card);
+    await postTikTokLeg(card);
   }
 }
 setInterval(() => postDueScheduledStories().catch((e) => console.error('postDueScheduledStories failed:', e.message)), 60 * 1000);
