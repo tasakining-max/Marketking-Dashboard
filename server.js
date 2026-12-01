@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import { setupPublicAccess } from './lib/publicAccess.js';
+import { setupSocialShare, shareVideoPublicly } from './lib/socialShare.js';
 import express from 'express';
 import fs from 'fs';
 import path from 'path';
@@ -285,14 +286,62 @@ async function postToFacebook(card) {
     }
   }
 
-  // Instagram's Content Publishing API needs a `video_url` its own servers can
-  // fetch over the public internet — our video lives at localhost/LAN only, so
-  // this leg can't work until the video is reachable from outside (a tunnel or
-  // a public storage URL). Logged honestly rather than attempted and failing
-  // opaquely against the Graph API.
-  await logAutoPostAttempt(card, { platform: 'instagram', placement: 'Reel' }, 'failed', {
-    errorMessage: 'ยังโพสต์ Instagram อัตโนมัติไม่ได้ — ต้องมี URL วิดีโอที่เข้าถึงได้จากอินเทอร์เน็ต แต่วิดีโอตอนนี้เก็บอยู่ที่ localhost เท่านั้น',
-  });
+  // Instagram has no native scheduling, so a scheduled card's IG leg is posted
+  // by postDueScheduledStories() at the card's time, like the Story leg.
+  if (scheduledPublishTime) {
+    await logAutoPostAttempt(card, { platform: 'instagram', placement: 'Reel' }, 'scheduled', {});
+  } else {
+    await postInstagramLeg(card);
+  }
+}
+
+// Instagram Reel via the Content Publishing API: Meta fetches the video from a
+// public URL, so it's put on a short-lived tasaki.co.th link (lib/socialShare.js)
+// that is removed again as soon as Instagram is done with it.
+async function igUserId() {
+  if (process.env.IG_USER_ID) return process.env.IG_USER_ID;
+  const r = await fetch(`https://graph.facebook.com/${GRAPH_VERSION}/${process.env.FB_PAGE_ID}?fields=instagram_business_account&access_token=${process.env.FB_PAGE_ACCESS_TOKEN}`);
+  const j = await r.json();
+  const id = j.instagram_business_account?.id;
+  if (!id) throw new Error('หาบัญชี Instagram ที่ผูกกับเพจไม่เจอ — Page token ต้องมีสิทธิ์ instagram_basic และ instagram_content_publish');
+  return id;
+}
+
+async function postInstagramReel(card) {
+  const token = process.env.FB_PAGE_ACCESS_TOKEN;
+  const igId = await igUserId();
+  const share = await shareVideoPublicly(__dirname, path.join(__dirname, 'public', card.videoUrl));
+  try {
+    const params = new URLSearchParams({ media_type: 'REELS', video_url: share.url, share_to_feed: 'true', access_token: token });
+    if (card.caption) params.set('caption', card.caption);
+    const c = await (await fetch(`https://graph.facebook.com/${GRAPH_VERSION}/${igId}/media`, { method: 'POST', body: params })).json();
+    if (c.error) throw new Error(c.error.message);
+    // Instagram downloads and processes the video before it can be published.
+    let status = '';
+    for (let i = 0; i < 60 && status !== 'FINISHED'; i++) {
+      await new Promise((r) => setTimeout(r, 10000));
+      const st = await (await fetch(`https://graph.facebook.com/${GRAPH_VERSION}/${c.id}?fields=status_code,status&access_token=${token}`)).json();
+      status = st.status_code;
+      if (status === 'ERROR' || status === 'EXPIRED') throw new Error(`Instagram ประมวลผลวิดีโอไม่ผ่าน: ${st.status || status}`);
+    }
+    if (status !== 'FINISHED') throw new Error('Instagram ประมวลผลวิดีโอนานเกิน 10 นาที');
+    const pub = await (await fetch(`https://graph.facebook.com/${GRAPH_VERSION}/${igId}/media_publish`, { method: 'POST', body: new URLSearchParams({ creation_id: c.id, access_token: token }) })).json();
+    if (pub.error) throw new Error(pub.error.message);
+    const info = await (await fetch(`https://graph.facebook.com/${GRAPH_VERSION}/${pub.id}?fields=permalink&access_token=${token}`)).json();
+    return { postUrl: info.permalink || null };
+  } finally {
+    await share.remove();
+  }
+}
+
+async function postInstagramLeg(card) {
+  const dest = { platform: 'instagram', placement: 'Reel' };
+  try {
+    const r = await postInstagramReel(card);
+    await logAutoPostAttempt(card, dest, 'success', { postUrl: r.postUrl });
+  } catch (e) {
+    await logAutoPostAttempt(card, dest, 'failed', { errorMessage: e.message });
+  }
 }
 
 // Polls once a minute for published cards whose scheduledPublishAt has arrived —
@@ -316,12 +365,14 @@ async function postDueScheduledStories() {
     } catch (e) {
       await logAutoPostAttempt(card, { platform: 'facebook', placement: 'Story' }, 'failed', { errorMessage: e.message });
     }
+    await postInstagramLeg(card);
   }
 }
 setInterval(() => postDueScheduledStories().catch((e) => console.error('postDueScheduledStories failed:', e.message)), 60 * 1000);
 
 const app = express();
 app.use(express.json({ limit: '15mb' }));
+setupSocialShare(app, __dirname);
 setupPublicAccess(app, path.join(__dirname, 'public'));
 
 app.use(express.static(path.join(__dirname, 'public'), {
