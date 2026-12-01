@@ -1,6 +1,5 @@
 import 'dotenv/config';
 import { setupPublicAccess } from './lib/publicAccess.js';
-import { setupSocialShare, shareVideoPublicly } from './lib/socialShare.js';
 import express from 'express';
 import fs from 'fs';
 import path from 'path';
@@ -295,9 +294,10 @@ async function postToFacebook(card) {
   }
 }
 
-// Instagram Reel via the Content Publishing API: Meta fetches the video from a
-// public URL, so it's put on a short-lived tasaki.co.th link (lib/socialShare.js)
-// that is removed again as soon as Instagram is done with it.
+// Instagram Reel via the Content Publishing API, uploading the file straight to
+// Meta (upload_type=resumable) — no public video URL needed. Tested 2026-12-01:
+// a video_url on tasaki.co.th was reachable from outside yet Instagram still
+// failed it (error 2207077), while the direct upload worked.
 async function igUserId() {
   if (process.env.IG_USER_ID) return process.env.IG_USER_ID;
   const r = await fetch(`https://graph.facebook.com/${GRAPH_VERSION}/${process.env.FB_PAGE_ID}?fields=instagram_business_account&access_token=${process.env.FB_PAGE_ACCESS_TOKEN}`);
@@ -310,28 +310,31 @@ async function igUserId() {
 async function postInstagramReel(card) {
   const token = process.env.FB_PAGE_ACCESS_TOKEN;
   const igId = await igUserId();
-  const share = await shareVideoPublicly(__dirname, path.join(__dirname, 'public', card.videoUrl));
-  try {
-    const params = new URLSearchParams({ media_type: 'REELS', video_url: share.url, share_to_feed: 'true', access_token: token });
-    if (card.caption) params.set('caption', card.caption);
-    const c = await (await fetch(`https://graph.facebook.com/${GRAPH_VERSION}/${igId}/media`, { method: 'POST', body: params })).json();
-    if (c.error) throw new Error(c.error.message);
-    // Instagram downloads and processes the video before it can be published.
-    let status = '';
-    for (let i = 0; i < 60 && status !== 'FINISHED'; i++) {
-      await new Promise((r) => setTimeout(r, 10000));
-      const st = await (await fetch(`https://graph.facebook.com/${GRAPH_VERSION}/${c.id}?fields=status_code,status&access_token=${token}`)).json();
-      status = st.status_code;
-      if (status === 'ERROR' || status === 'EXPIRED') throw new Error(`Instagram ประมวลผลวิดีโอไม่ผ่าน: ${st.status || status}`);
-    }
-    if (status !== 'FINISHED') throw new Error('Instagram ประมวลผลวิดีโอนานเกิน 10 นาที');
-    const pub = await (await fetch(`https://graph.facebook.com/${GRAPH_VERSION}/${igId}/media_publish`, { method: 'POST', body: new URLSearchParams({ creation_id: c.id, access_token: token }) })).json();
-    if (pub.error) throw new Error(pub.error.message);
-    const info = await (await fetch(`https://graph.facebook.com/${GRAPH_VERSION}/${pub.id}?fields=permalink&access_token=${token}`)).json();
-    return { postUrl: info.permalink || null };
-  } finally {
-    await share.remove();
+  const params = new URLSearchParams({ media_type: 'REELS', upload_type: 'resumable', share_to_feed: 'true', access_token: token });
+  if (card.caption) params.set('caption', card.caption);
+  const c = await (await fetch(`https://graph.facebook.com/${GRAPH_VERSION}/${igId}/media`, { method: 'POST', body: params })).json();
+  if (c.error) throw new Error(c.error.message);
+  const fileBuffer = fs.readFileSync(path.join(__dirname, 'public', card.videoUrl));
+  const up = await fetch(c.uri, {
+    method: 'POST',
+    headers: { Authorization: `OAuth ${token}`, offset: '0', file_size: String(fileBuffer.length) },
+    body: fileBuffer,
+  });
+  const upJson = await up.json().catch(() => ({}));
+  if (!up.ok || upJson.success === false) throw new Error(`อัปโหลดวิดีโอเข้า Instagram ไม่สำเร็จ: ${upJson.message || up.status}`);
+  // Instagram processes the video before it can be published.
+  let status = '';
+  for (let i = 0; i < 60 && status !== 'FINISHED'; i++) {
+    await new Promise((r) => setTimeout(r, 10000));
+    const st = await (await fetch(`https://graph.facebook.com/${GRAPH_VERSION}/${c.id}?fields=status_code,status&access_token=${token}`)).json();
+    status = st.status_code;
+    if (status === 'ERROR' || status === 'EXPIRED') throw new Error(`Instagram ประมวลผลวิดีโอไม่ผ่าน: ${st.status || status}`);
   }
+  if (status !== 'FINISHED') throw new Error('Instagram ประมวลผลวิดีโอนานเกิน 10 นาที');
+  const pub = await (await fetch(`https://graph.facebook.com/${GRAPH_VERSION}/${igId}/media_publish`, { method: 'POST', body: new URLSearchParams({ creation_id: c.id, access_token: token }) })).json();
+  if (pub.error) throw new Error(pub.error.message);
+  const info = await (await fetch(`https://graph.facebook.com/${GRAPH_VERSION}/${pub.id}?fields=permalink&access_token=${token}`)).json();
+  return { postUrl: info.permalink || null };
 }
 
 async function postInstagramLeg(card) {
@@ -372,7 +375,6 @@ setInterval(() => postDueScheduledStories().catch((e) => console.error('postDueS
 
 const app = express();
 app.use(express.json({ limit: '15mb' }));
-setupSocialShare(app, __dirname);
 setupPublicAccess(app, path.join(__dirname, 'public'));
 
 app.use(express.static(path.join(__dirname, 'public'), {
