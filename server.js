@@ -2016,7 +2016,12 @@ app.get('/api/auto-post-log', async (req, res) => {
   try {
     const entries = await cached('auto-post-log', async () => {
       const rows = await prisma.autoPostLog.findMany({ orderBy: { postedAt: 'desc' }, take: 50 });
+      // The VDO page shows when a scheduled card goes live (cleared once its
+      // deferred IG/Story/TikTok legs have posted).
+      const cards = await prisma.card.findMany({ where: { id: { in: [...new Set(rows.map((r) => r.cardId).filter(Boolean))] } }, select: { id: true, scheduledPublishAt: true } });
+      const when = new Map(cards.map((c) => [c.id, c.scheduledPublishAt]));
       return rows.map((r) => ({
+        scheduledFor: when.get(r.cardId) || null,
         id: r.id,
         cardId: r.cardId,
         cardTitle: r.cardTitle,

@@ -5195,3 +5195,17 @@ html.has-shell .key-message-item { border-radius: 10px; background: var(--surfac
 .trend-good { color: #1f9d55; }
 .trend-bad { color: #d64545; }
 .trend-gray { color: #9aa5b1; }
+
+/* VDO page: latest auto posts (vdo-autopost.js) */
+.vdo-autopost { margin: 12px 16px 0; padding: 10px 14px; background: var(--card-bg); border: 1px solid var(--border); border-radius: 10px; }
+.vdo-autopost-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.vdo-autopost-top h2 { font-size: 15px; margin: 0; }
+.vdo-autopost-all { font-size: 13px; text-decoration: none; }
+.vdo-autopost-row { padding: 6px 0; border-top: 1px solid var(--border); }
+.vdo-autopost-row:first-child { border-top: 0; }
+.vdo-autopost-head { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.vdo-autopost-title { font-weight: 600; font-size: 14px; }
+.vdo-autopost-when { font-size: 12px; opacity: 0.75; }
+.vdo-autopost-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.vdo-autopost-chip { display: inline-flex; align-items: center; gap: 4px; text-decoration: none; }
+.vdo-autopost-chip img { border-radius: 3px; }
