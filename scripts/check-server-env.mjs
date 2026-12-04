@@ -10,8 +10,9 @@ const HOST = 'tasaki@192.168.10.10';
 const DIR = '/mnt/newdisk/www/Marketking-Dashboard';
 // Settings that may rightly be different or absent on the server: the AI team
 // (and its website bot login) runs on the Mac, and TRACKER_KEY stays Mac-only
-// so page-tracking reads remain private.
-const SERVER_MAY_SKIP = new Set(['PORT', 'AGENT_RUNNER', 'TASAKI_WEB_BOT_EMAIL', 'TASAKI_WEB_BOT_PASSWORD', 'TRACKER_KEY']);
+// so page-tracking reads remain private. The Meta receipts mail job runs only
+// on the Mac (headless Chrome, 09:00), so its settings aren't needed there.
+const SERVER_MAY_SKIP = new Set(['PORT', 'AGENT_RUNNER', 'TASAKI_WEB_BOT_EMAIL', 'TASAKI_WEB_BOT_PASSWORD', 'TRACKER_KEY', 'META_RECEIPTS_TO']);
 
 function parse(text) {
   const out = {};
