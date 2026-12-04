@@ -167,6 +167,12 @@ function syncCalendar(before, after) {
 // instead of calling the real API, so the report can be previewed safely.
 const AUTO_POST_ENABLED = process.env.AUTO_POST_ENABLED === 'true';
 const GRAPH_VERSION = 'v26.0';
+// Facebook Reel/Story legs are off until IT switches the Meta app out of
+// Development mode: on 2026-12-04 an API-posted Reel was public but reached
+// nobody (5 plays vs ~3,000 for her own posts). She posts Facebook by hand
+// meanwhile; YouTube / Instagram / TikTok keep auto-posting.
+const FB_AUTO_POST_ENABLED = process.env.FB_AUTO_POST_ENABLED === 'true';
+const FB_MANUAL_NOTE = 'Nungning โพสเอง (ปิดโพสอัตโนมัติ Facebook ไว้จนกว่า IT จะเปิดแอปเป็นโหมด Live)';
 const AUTO_POST_DESTINATIONS = [
   { platform: 'instagram', placement: 'Reel' },
   { platform: 'facebook', placement: 'Reel' },
@@ -268,14 +274,19 @@ async function postToFacebook(card) {
     scheduledPublishTime = ts;
   }
 
-  try {
+  if (!FB_AUTO_POST_ENABLED) {
+    await logAutoPostAttempt(card, { platform: 'facebook', placement: 'Reel' }, 'manual', { errorMessage: FB_MANUAL_NOTE });
+    await logAutoPostAttempt(card, { platform: 'facebook', placement: 'Story' }, 'manual', { errorMessage: FB_MANUAL_NOTE });
+  } else try {
     const r = await uploadFacebookReelOrStory(card, 'reel', scheduledPublishTime);
     await logAutoPostAttempt(card, { platform: 'facebook', placement: 'Reel' }, scheduledPublishTime ? 'scheduled' : 'success', { postUrl: r.postUrl });
   } catch (e) {
     await logAutoPostAttempt(card, { platform: 'facebook', placement: 'Reel' }, 'failed', { errorMessage: e.message });
   }
 
-  if (scheduledPublishTime) {
+  if (!FB_AUTO_POST_ENABLED) {
+    // logged as manual above
+  } else if (scheduledPublishTime) {
     await logAutoPostAttempt(card, { platform: 'facebook', placement: 'Story' }, 'scheduled', {});
   } else {
     try {
@@ -425,7 +436,7 @@ async function postTikTokLeg(card) {
   try {
     const r = await postTikTokVideo(prisma, { filePath: path.join(__dirname, 'public', card.videoUrl), caption: card.caption, mimeType: card.videoMimeType });
     if (r.draft) {
-      await logAutoPostAttempt(card, dest, 'manual', { errorMessage: 'ส่งคลิปเข้าแอป TikTok เป็นฉบับร่างแล้ว — เปิดแอป TikTok ใส่แคปชันแล้วกดโพสต์เอง (โพสต์ตรงได้หลังผ่านการตรวจแอปของ TikTok)' });
+      await logAutoPostAttempt(card, dest, 'manual', { errorMessage: 'ส่งคลิปเข้าแอป TikTok แล้ว — เปิดแอป TikTok (บัญชี Tasakiair) ไปที่กล่องข้อความ › การแจ้งเตือนจากระบบ กดข้อความวิดีโอ ใส่แคปชันแล้วกดโพสต์เอง (โพสต์ตรงได้หลังผ่านการตรวจแอปของ TikTok)' });
       return;
     }
     await logAutoPostAttempt(card, dest, 'success', {
@@ -468,7 +479,7 @@ async function postDueScheduledStories() {
     const claimed = await prisma.card.updateMany({ where: { id: card.id, scheduledPublishAt: { not: null } }, data: { scheduledPublishAt: null } }).catch(() => ({ count: 0 }));
     if (claimed.count !== 1) continue;
     invalidateCache('cards');
-    try {
+    if (FB_AUTO_POST_ENABLED) try {
       await uploadFacebookReelOrStory(card, 'story');
       await logAutoPostAttempt(card, { platform: 'facebook', placement: 'Story' }, 'success', {});
     } catch (e) {
