@@ -1786,6 +1786,12 @@ app.get('/api/ad-funnel', async (req, res) => {
     }
     // Ad visitors who opened the dealer finder (/dealers, /dealers/<region>) at any point.
     const adSessionIds = sessions.map((s) => s.sessionId).filter(Boolean);
+    // ขอราคา ด่วน! (⚡): opened the form / sent it (kept out of "contacted" so the funnel numbers stay as before).
+    const { rows: [quoteRow] } = adSessionIds.length ? await tasakiWebPool.query(`
+      SELECT count(DISTINCT "sessionId") FILTER (WHERE label IN ('quote-open', 'quote-sent'))::int AS opened,
+        count(DISTINCT "sessionId") FILTER (WHERE label = 'quote-sent')::int AS sent
+      FROM "ClickEvent" WHERE "sessionId" = ANY($1) AND label IN ('quote-open', 'quote-sent')
+    `, [adSessionIds]) : { rows: [{ opened: 0, sent: 0 }] };
     const { rows: [dealerViews] } = adSessionIds.length ? await tasakiWebPool.query(`
       SELECT count(DISTINCT "sessionId")::int AS n FROM "PageView"
       WHERE "sessionId" = ANY($1) AND path LIKE '/dealers%'
@@ -1908,6 +1914,8 @@ app.get('/api/ad-funnel', async (req, res) => {
         floatingLine: contactCount('floatingLine'),
         floatingPhone: contactCount('floatingPhone'),
         floatingFacebook: contactCount('floatingFacebook'),
+        quoteOpened: quoteRow.opened,
+        quoteSent: quoteRow.sent,
       },
       contactTrackingSince,
     };
