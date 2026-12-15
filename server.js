@@ -13,10 +13,10 @@ import nodemailer from 'nodemailer';
 import multer from 'multer';
 import { registerAgentTeam } from './lib/agentTeam.js';
 import { registerCampaigns } from './lib/campaigns.js';
+import { registerSearchAds } from './lib/searchAds.js';
 import { receiptLog } from './lib/metaReceipts.js';
 import { registerTabTracker } from './lib/tabTracker.js';
 import { featureReport } from './lib/featureTracker.js';
-import { registerSearchAds } from './lib/searchAds.js';
 import { judgeContactIntent } from './lib/contactIntent.js';
 import { calendarEvent, nextDay } from './lib/calendarEvent.js';
 
@@ -1602,8 +1602,19 @@ app.get('/api/ad-utm-visits', async (req, res) => {
   const untilParam = typeof req.query.until === 'string' ? new Date(req.query.until) : null;
   const since = sinceParam && !isNaN(sinceParam) ? sinceParam : new Date(Date.now() - 90 * 86400000);
   const until = untilParam && !isNaN(untilParam) ? untilParam : new Date();
+  // One ad network only (facebook / chatgpt / google), any utm_medium — Google
+  // Ads tags clicks utm_medium=cpc. Without it: every utm_medium=paid visit.
+  const source = typeof req.query.source === 'string' && /^[a-z0-9_.-]{1,40}$/i.test(req.query.source) ? req.query.source : null;
+  const where = source ? `"utmSource" = $3` : `"utmMedium" = 'paid'`;
+  const args = source ? [since, until, source] : [since, until];
   try {
     const { rows } = await tasakiWebPool.query(`
+      WITH quote AS (SELECT DISTINCT "sessionId" FROM "ClickEvent" WHERE label IN ('quote-open', 'quote-sent') AND "createdAt" >= $1),
+        -- 📞 phone buttons: company number (floating phone icon) / a dealer's number.
+        callco AS (SELECT DISTINCT "sessionId" FROM "ClickEvent" WHERE label = 'FloatingContact:Phone' AND "createdAt" >= $1),
+        calldl AS (SELECT DISTINCT "sessionId" FROM "ClickEvent" WHERE label LIKE 'DealerContact:phone:%' AND "createdAt" >= $1),
+        line AS (SELECT DISTINCT "sessionId" FROM "ClickEvent" WHERE label = 'FloatingContact:LINE' AND "createdAt" >= $1),
+        qsent AS (SELECT DISTINCT "sessionId" FROM "ClickEvent" WHERE label = 'quote-sent' AND "createdAt" >= $1)
       SELECT "utmSource" AS source, "utmMedium" AS medium, "utmCampaign" AS campaign, "utmContent" AS content,
         count(*)::int AS views, count(DISTINCT "PageView"."sessionId")::int AS sessions,
         -- ขอราคา ด่วน! (⚡): visitors who opened or sent the quote form.
@@ -1706,19 +1717,8 @@ app.get('/api/ad-budgets', async (req, res) => {
 });
 
 app.get('/api/ad-funnel', async (req, res) => {
-  // One ad network only (facebook / chatgpt / google), any utm_medium — Google
-  // Ads tags clicks utm_medium=cpc. Without it: every utm_medium=paid visit.
-  const source = typeof req.query.source === 'string' && /^[a-z0-9_.-]{1,40}$/i.test(req.query.source) ? req.query.source : null;
-  const where = source ? `"utmSource" = $3` : `"utmMedium" = 'paid'`;
-  const args = source ? [since, until, source] : [since, until];
   const { campaign } = req.query;
   const since = typeof req.query.since === 'string' ? req.query.since : '';
-      WITH quote AS (SELECT DISTINCT "sessionId" FROM "ClickEvent" WHERE label IN ('quote-open', 'quote-sent') AND "createdAt" >= $1),
-        -- 📞 phone buttons: company number (floating phone icon) / a dealer's number.
-        callco AS (SELECT DISTINCT "sessionId" FROM "ClickEvent" WHERE label = 'FloatingContact:Phone' AND "createdAt" >= $1),
-        calldl AS (SELECT DISTINCT "sessionId" FROM "ClickEvent" WHERE label LIKE 'DealerContact:phone:%' AND "createdAt" >= $1),
-        line AS (SELECT DISTINCT "sessionId" FROM "ClickEvent" WHERE label = 'FloatingContact:LINE' AND "createdAt" >= $1),
-        qsent AS (SELECT DISTINCT "sessionId" FROM "ClickEvent" WHERE label = 'quote-sent' AND "createdAt" >= $1)
   const until = typeof req.query.until === 'string' ? req.query.until : '';
   if (!campaign || !/^\d{4}-\d{2}-\d{2}$/.test(since) || !/^\d{4}-\d{2}-\d{2}$/.test(until)) {
     return res.status(400).json({ error: 'campaign, since and until (YYYY-MM-DD) are required' });
@@ -2065,6 +2065,7 @@ app.get('/api/website-utm-sessions', async (req, res) => {
 // Will be written to by the postToFacebook(card) side effect once real Page
 // credentials exist (see server.js's card-published hook, not yet built) —
 // one row per attempt, so this is a history/report, not live status.
+// She confirms a TikTok clip sent to the app's inbox was posted (📥 → ✓ กึ่งออโต้).
 app.get('/api/auto-post-log', async (req, res) => {
   try {
     const entries = await cached('auto-post-log', async () => {
@@ -2158,20 +2159,6 @@ app.post('/api/page-video-insights', async (req, res) => {
       fetchedAt: new Date(),
     };
     const row = await prisma.pageVideoInsight.upsert({
-// She confirms a TikTok clip sent to the app's inbox was posted (📥 → ✓ กึ่งออโต้).
-app.patch('/api/auto-post-log/:id', async (req, res) => {
-  try {
-    if (req.body?.status !== 'success') return res.status(400).json({ error: 'only status=success is allowed' });
-    const row = await prisma.autoPostLog.findUnique({ where: { id: req.params.id } });
-    if (!row) return res.status(404).json({ error: 'not found' });
-    if (row.status !== 'inbox') return res.status(400).json({ error: 'only inbox rows can be confirmed' });
-    // "confirmed" = semi-auto: the system sent it, she pressed post in the app.
-    await prisma.autoPostLog.update({ where: { id: row.id }, data: { status: 'confirmed', errorMessage: 'ระบบส่งคลิปเข้าแอปให้ แล้ว Nungning กดโพสต์ในแอปเอง' } });
-    invalidateCache('auto-post-log');
-    res.json({ ok: true });
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
-
       where: { videoId: String(videoId) },
       create: { videoId: String(videoId), ...data },
       update: data,
@@ -2412,6 +2399,7 @@ app.post('/api/profiles', async (req, res) => {
 registerTabTracker(app, { prisma });
 registerAgentTeam(app, { prisma, invalidateCache, tasakiWebPool });
 registerCampaigns(app, { prisma, tasakiWebPool });
+registerSearchAds(app, { prisma });
 
 // ─── Start ────────────────────────────────────────────────────────────────────
 // Where the money went by age group and by placement (Feed, Stories,
@@ -2462,4 +2450,3 @@ const PORT = process.env.PORT || 5050;
 app.listen(PORT, () => console.log(`Dashboard running at http://localhost:${PORT}`));
 
 export default app;
-registerSearchAds(app, { prisma });
