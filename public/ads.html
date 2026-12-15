@@ -15,6 +15,13 @@
     document.documentElement.setAttribute('data-theme', theme);
   })();
 </script>
+<style>
+  .sa-block { margin: 8px 0 28px; }
+  .sa-block h3 { margin: 0 0 4px; }
+  .sa-table th.sa-r, .sa-table td.sa-r { text-align: right; font-variant-numeric: tabular-nums; }
+  .sa-terms { margin-top: 12px; }
+  .sa-terms summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+</style>
 </head>
 <body>
   <header>
@@ -35,11 +42,14 @@
 
   <main class="report-main ads-main">
     <div class="ads-tabs" role="tablist" aria-label="หน้า Ads">
-      <button type="button" class="ads-tab active" role="tab" id="adsTabBtnCampaign" data-tab="campaign" aria-selected="true">🎯 แคมเปญ</button>
-      <button type="button" class="ads-tab" role="tab" id="adsTabBtnResults" data-tab="results" aria-selected="false">📊 ผลโฆษณาทั้งหมด</button>
+      <button type="button" class="ads-tab" role="tab" id="adsTabBtnFacebook" data-tab="facebook" aria-selected="false">📘 Facebook</button>
+      <button type="button" class="ads-tab" role="tab" id="adsTabBtnChatgpt" data-tab="chatgpt" aria-selected="false">💬 GPT search</button>
+      <button type="button" class="ads-tab" role="tab" id="adsTabBtnGoogle" data-tab="google" aria-selected="false">🔎 Google Ads</button>
+      <button type="button" class="ads-tab" role="tab" id="adsTabBtnLog" data-tab="log" aria-selected="false">📝 Ad log</button>
+      <button type="button" class="ads-tab active" role="tab" id="adsTabBtnCampaign" data-tab="campaign" aria-selected="true">🎯 เตรียมแคมเปญ</button>
     </div>
 
-    <div id="adsPanelCampaign" class="ads-panel" role="tabpanel" aria-labelledby="adsTabBtnCampaign">
+    <div id="adsPanelCampaign" class="ads-panel" data-panel="campaign" role="tabpanel" aria-labelledby="adsTabBtnCampaign">
       <section class="report-section">
         <div class="report-section-header">
           <h2>🎯 เตรียมแคมเปญก่อนยิงจริง</h2>
@@ -53,7 +63,7 @@
       </section>
     </div>
 
-    <div id="adsPanelResults" class="ads-panel" role="tabpanel" aria-labelledby="adsTabBtnResults" hidden>
+    <div id="adsPanelResults" class="ads-panel" data-panel="facebook" role="tabpanel" aria-labelledby="adsTabBtnFacebook" hidden>
     <section class="report-section">
       <div class="report-section-header">
         <h2>📈 ผลโฆษณา Facebook</h2>
@@ -158,7 +168,7 @@
 
           <div class="report-list-wrap" style="margin-bottom:24px;">
             <h3>ผู้เข้าชมจากโฆษณา — ไปหน้าไหนบ้าง</h3>
-            <p class="key-messages-hint">นับจากระบบของเว็บเอง (ลิงก์โฆษณาที่ติด utm_medium=paid) นับได้ทุกคน ไม่ต้องรอให้กดยอมรับคุกกี้ — คลิกที่แถวเพื่อดูว่าผู้เข้าชมแต่ละคนเปิดหน้าไหนบ้าง อยู่นานเท่าไร เลื่อนลงไปกี่ % และเห็น/กดปุ่มหาตัวแทนหรือไม่ (ข้อมูลการเลื่อนมีตั้งแต่ 29 ก.ย. 16:17 — ตัวเลข "เห็น/กดปุ่ม" แสดงเป็น จำนวนคน / คนที่วัดระยะเลื่อนได้ ส่วน "–" คือช่วงที่ยังไม่มีการวัด)</p>
+            <p class="key-messages-hint">นับจากระบบของเว็บเอง (ลิงก์โฆษณาที่ติด utm_medium=paid) นับได้ทุกคน ไม่ต้องรอให้กดยอมรับคุกกี้ — คลิกที่แถวเพื่อดูว่าผู้เข้าชมแต่ละคนเปิดหน้าไหนบ้าง อยู่นานเท่าไร เลื่อนลงไปกี่ % และกดปุ่มหาตัวแทน ⚡ ขอราคาด่วน กดโทร หรือกด LINE หรือไม่ (ข้อมูลการเลื่อนมีตั้งแต่ 29 ก.ย. 16:17 — "–" คือช่วงที่ยังไม่มีการวัด)</p>
             <div class="ads-table-wrap">
               <table class="ads-table">
                 <thead>
@@ -172,8 +182,12 @@
                     <th>เจอครั้งแรก</th>
                     <th>เจอล่าสุด</th>
                     <th title="ระยะที่แต่ละคนเลื่อนลงไปได้ไกลสุด เรียงจากมากไปน้อย (ปุ่มหาตัวแทนอยู่ที่ประมาณ 22% บนมือถือ)">เลื่อนถึง (แต่ละคน)</th>
-                    <th title="จำนวนคนที่ปุ่มโผล่บนจอ / คนที่วัดระยะเลื่อนได้">เห็นปุ่มหาตัวแทน</th>
-                    <th title="จำนวนคนที่กดปุ่ม / คนที่วัดระยะเลื่อนได้">กดปุ่มหาตัวแทน</th>
+                    <th title="จำนวนคนที่กดปุ่มหาตัวแทน">กดปุ่มหาตัวแทน</th>
+                    <th title="จำนวนคนที่กดปุ่ม ขอราคา ด่วน! (ฟอร์มเด้งขึ้น อาจไม่ได้กรอก)">⚡ กดขอราคาด่วน</th>
+                <th title="จำนวนคนที่กรอกฟอร์มขอราคาด่วนแล้วส่งสำเร็จ">✅ ⚡ส่งฟอร์มสำเร็จ</th>
+                <th title="จำนวนคนที่กดปุ่มโทร (ไอคอนโทร) เข้าเบอร์บริษัท"><svg class="utm-phone-icon" width="13" height="13" viewBox="0 0 24 24" fill="#ff3b30" style="vertical-align:-2px"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg> โทรเข้าบริษัท</th>
+                <th title="จำนวนคนที่กดโทรหาเบอร์ตัวแทนในหน้าตัวแทนจำหน่าย"><svg class="utm-phone-icon" width="13" height="13" viewBox="0 0 24 24" fill="#ff3b30" style="vertical-align:-2px"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg> โทรหาตัวแทน</th>
+                <th title="จำนวนคนที่กดปุ่ม LINE (เพิ่มเพื่อน @tasakiair)"><span style="display:inline-block;background:#06C755;color:#fff;font:700 10px/1 sans-serif;padding:2px 4px;border-radius:4px">LINE</span></th>
                   </tr>
                 </thead>
                 <tbody id="adUtmBody"></tbody>
@@ -184,9 +198,111 @@
       </div>
     </section>
 
+    </div>
+    <div id="adsPanelChatgpt" class="ads-panel" data-panel="chatgpt" role="tabpanel" aria-labelledby="adsTabBtnChatgpt" hidden>
+    <section class="report-section">
+      <div class="report-section-header">
+        <h2>💬 ผลโฆษณา GPT search (ChatGPT Ads)</h2>
+        <div class="report-nav">
+          <button class="report-nav-btn" type="button" data-sa-refresh title="ดึงข้อมูลใหม่">🔄</button>
+        </div>
+      </div>
+      <div class="ads-filter-row">
+        <div class="cal-filter-group" role="group" aria-label="กรองช่วงเวลา" data-sa-range-group>
+          <button type="button" class="cal-filter-btn" data-sa-range="today">วันนี้</button>
+          <button type="button" class="cal-filter-btn" data-sa-range="last7">7 วัน</button>
+          <button type="button" class="cal-filter-btn active" data-sa-range="thisMonth">เดือนนี้</button>
+          <button type="button" class="cal-filter-btn" data-sa-range="lastMonth">เดือนที่แล้ว</button>
+          <button type="button" class="cal-filter-btn" data-sa-range="all">ทั้งหมด</button>
+        </div>
+      </div>
+      <div data-sa-body="chatgpt"><p class="key-messages-hint">กำลังโหลด…</p></div>
+
+      <div class="report-list-wrap" style="margin-top:8px;">
+        <h3>ผู้เข้าชมจากโฆษณา — ไปหน้าไหนบ้าง</h3>
+        <p class="key-messages-hint">นับจากระบบของเว็บเอง (ลิงก์โฆษณาที่ติด utm_source=chatgpt) นับได้ทุกคน ไม่ต้องรอให้กดยอมรับคุกกี้ — คลิกที่แถวเพื่อดูว่าผู้เข้าชมแต่ละคนเปิดหน้าไหนบ้าง อยู่นานเท่าไร เลื่อนลงไปกี่ % และกดปุ่มหาตัวแทน ⚡ ขอราคาด่วน กดโทร หรือกด LINE หรือไม่</p>
+        <div class="ads-table-wrap">
+          <table class="ads-table">
+            <thead>
+              <tr>
+                <th>Source</th>
+                <th>Medium</th>
+                <th>Campaign</th>
+                <th>Content</th>
+                <th>ผู้เข้าชม</th>
+                <th>เข้าชม (หน้า)</th>
+                <th>เจอครั้งแรก</th>
+                <th>เจอล่าสุด</th>
+                <th title="ระยะที่แต่ละคนเลื่อนลงไปได้ไกลสุด เรียงจากมากไปน้อย">เลื่อนถึง (แต่ละคน)</th>
+                <th title="จำนวนคนที่กดปุ่มหาตัวแทน">กดปุ่มหาตัวแทน</th>
+                <th title="จำนวนคนที่กดปุ่ม ขอราคา ด่วน! (ฟอร์มเด้งขึ้น อาจไม่ได้กรอก)">⚡ กดขอราคาด่วน</th>
+                <th title="จำนวนคนที่กรอกฟอร์มขอราคาด่วนแล้วส่งสำเร็จ">✅ ⚡ส่งฟอร์มสำเร็จ</th>
+                <th title="จำนวนคนที่กดปุ่มโทร (ไอคอนโทร) เข้าเบอร์บริษัท"><svg class="utm-phone-icon" width="13" height="13" viewBox="0 0 24 24" fill="#ff3b30" style="vertical-align:-2px"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg> โทรเข้าบริษัท</th>
+                <th title="จำนวนคนที่กดโทรหาเบอร์ตัวแทนในหน้าตัวแทนจำหน่าย"><svg class="utm-phone-icon" width="13" height="13" viewBox="0 0 24 24" fill="#ff3b30" style="vertical-align:-2px"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg> โทรหาตัวแทน</th>
+                <th title="จำนวนคนที่กดปุ่ม LINE (เพิ่มเพื่อน @tasakiair)"><span style="display:inline-block;background:#06C755;color:#fff;font:700 10px/1 sans-serif;padding:2px 4px;border-radius:4px">LINE</span></th>
+              </tr>
+            </thead>
+            <tbody data-sa-visits="chatgpt"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+    </div>
+
+    <div id="adsPanelGoogle" class="ads-panel" data-panel="google" role="tabpanel" aria-labelledby="adsTabBtnGoogle" hidden>
+    <section class="report-section">
+      <div class="report-section-header">
+        <h2>🔎 ผลโฆษณา Google Ads</h2>
+        <div class="report-nav">
+          <button class="report-nav-btn" type="button" data-sa-refresh title="ดึงข้อมูลใหม่">🔄</button>
+        </div>
+      </div>
+      <div class="ads-filter-row">
+        <div class="cal-filter-group" role="group" aria-label="กรองช่วงเวลา" data-sa-range-group>
+          <button type="button" class="cal-filter-btn" data-sa-range="today">วันนี้</button>
+          <button type="button" class="cal-filter-btn" data-sa-range="last7">7 วัน</button>
+          <button type="button" class="cal-filter-btn active" data-sa-range="thisMonth">เดือนนี้</button>
+          <button type="button" class="cal-filter-btn" data-sa-range="lastMonth">เดือนที่แล้ว</button>
+          <button type="button" class="cal-filter-btn" data-sa-range="all">ทั้งหมด</button>
+        </div>
+      </div>
+      <div data-sa-body="google"><p class="key-messages-hint">กำลังโหลด…</p></div>
+
+      <div class="report-list-wrap" style="margin-top:8px;">
+        <h3>ผู้เข้าชมจากโฆษณา — ไปหน้าไหนบ้าง</h3>
+        <p class="key-messages-hint">นับจากระบบของเว็บเอง (ลิงก์โฆษณาที่ติด utm_source=google) นับได้ทุกคน ไม่ต้องรอให้กดยอมรับคุกกี้ — คลิกที่แถวเพื่อดูว่าผู้เข้าชมแต่ละคนเปิดหน้าไหนบ้าง อยู่นานเท่าไร เลื่อนลงไปกี่ % และกดปุ่มหาตัวแทน ⚡ ขอราคาด่วน กดโทร หรือกด LINE หรือไม่</p>
+        <div class="ads-table-wrap">
+          <table class="ads-table">
+            <thead>
+              <tr>
+                <th>Source</th>
+                <th>Medium</th>
+                <th>Campaign</th>
+                <th>Content</th>
+                <th>ผู้เข้าชม</th>
+                <th>เข้าชม (หน้า)</th>
+                <th>เจอครั้งแรก</th>
+                <th>เจอล่าสุด</th>
+                <th title="ระยะที่แต่ละคนเลื่อนลงไปได้ไกลสุด เรียงจากมากไปน้อย">เลื่อนถึง (แต่ละคน)</th>
+                <th title="จำนวนคนที่กดปุ่มหาตัวแทน">กดปุ่มหาตัวแทน</th>
+                <th title="จำนวนคนที่กดปุ่ม ขอราคา ด่วน! (ฟอร์มเด้งขึ้น อาจไม่ได้กรอก)">⚡ กดขอราคาด่วน</th>
+                <th title="จำนวนคนที่กรอกฟอร์มขอราคาด่วนแล้วส่งสำเร็จ">✅ ⚡ส่งฟอร์มสำเร็จ</th>
+                <th title="จำนวนคนที่กดปุ่มโทร (ไอคอนโทร) เข้าเบอร์บริษัท"><svg class="utm-phone-icon" width="13" height="13" viewBox="0 0 24 24" fill="#ff3b30" style="vertical-align:-2px"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg> โทรเข้าบริษัท</th>
+                <th title="จำนวนคนที่กดโทรหาเบอร์ตัวแทนในหน้าตัวแทนจำหน่าย"><svg class="utm-phone-icon" width="13" height="13" viewBox="0 0 24 24" fill="#ff3b30" style="vertical-align:-2px"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg> โทรหาตัวแทน</th>
+                <th title="จำนวนคนที่กดปุ่ม LINE (เพิ่มเพื่อน @tasakiair)"><span style="display:inline-block;background:#06C755;color:#fff;font:700 10px/1 sans-serif;padding:2px 4px;border-radius:4px">LINE</span></th>
+              </tr>
+            </thead>
+            <tbody data-sa-visits="google"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+    </div>
+
+    <div id="adsPanelLog" class="ads-panel" data-panel="log" role="tabpanel" aria-labelledby="adsTabBtnLog" hidden>
     <section class="report-section">
       <h2>📝 สรุปสิ่งที่ทำไปแล้ว</h2>
-      <p class="key-messages-hint">บันทึกสั้นๆ ว่าทำอะไรไปบ้างในฝั่งโฆษณา (เช่น เปิดแคมเปญ, สร้าง Custom Audience) สำหรับให้หัวหน้ารับทราบ — ไม่ใช่ตัวเลขผลลัพธ์ (ดูผลลัพธ์จริงได้ที่ตารางด้านบน)</p>
+      <p class="key-messages-hint">บันทึกสั้นๆ ว่าทำอะไรไปบ้างในฝั่งโฆษณา (เช่น เปิดแคมเปญ, สร้าง Custom Audience) สำหรับให้หัวหน้ารับทราบ — ไม่ใช่ตัวเลขผลลัพธ์ (ดูตัวเลขผลลัพธ์ได้ในแท็บ Facebook, GPT search และ Google Ads)</p>
 
       <form id="adActionLogForm" class="ads-action-log-form">
         <textarea id="adActionLogInput" placeholder="เช่น สร้าง Custom Audience &quot;ตัวแทนจำหน่าย&quot; จากเบอร์โทร/ที่อยู่ตัวแทนจำหน่าย (ได้รับความยินยอมแล้ว) — อัปโหลดผ่าน Meta Ads Manager Customer List" rows="2"></textarea>
@@ -199,9 +315,10 @@
     </div>
   </main>
 
-  <script src="utm-journey.js"></script>
-  <script src="ads.js?v=20261104-thismonth"></script>
-  <script src="campaign.js"></script>
+  <script src="utm-journey.js?v=20261215g"></script>
+  <script src="ads.js?v=20261215-tabs3"></script>
+  <script src="campaign.js?v=20261215"></script>
+  <script src="search-ads.js?v=20261215e"></script>
   <script src="tab-tracker.js"></script>
 <script src="sync-alert.js?v=20261123"></script>
 </body>

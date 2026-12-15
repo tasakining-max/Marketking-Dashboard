@@ -1,4 +1,4 @@
-// Ads page: the two tabs and the campaign prep checklist.
+// Ads page: the tabs and the campaign prep checklist.
 (function () {
   const tabs = [...document.querySelectorAll('.ads-tab')];
   function showTab(name) {
@@ -7,8 +7,7 @@
       t.classList.toggle('active', on);
       t.setAttribute('aria-selected', on ? 'true' : 'false');
     }
-    document.getElementById('adsPanelCampaign').hidden = name !== 'campaign';
-    document.getElementById('adsPanelResults').hidden = name !== 'results';
+    for (const panel of document.querySelectorAll('.ads-panel[data-panel]')) panel.hidden = panel.dataset.panel !== name;
     try { localStorage.setItem('adsTab', name); } catch {}
     if (name === 'campaign') loadCampaign();
   }
@@ -379,6 +378,8 @@
     let tab = 'campaign';
     try { tab = localStorage.getItem('adsTab') || 'campaign'; } catch {}
     try { await loadList(); } catch (e) { body.textContent = `โหลดไม่ได้: ${e.message}`; }
-    showTab(tab === 'results' ? 'results' : 'campaign');
+    // 'results' was the single results tab before Facebook / GPT / Google got their own.
+    if (tab === 'results') tab = 'facebook';
+    showTab(tabs.some((t) => t.dataset.tab === tab) ? tab : 'campaign');
   })();
 })();

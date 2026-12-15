@@ -1200,7 +1200,7 @@ function activePresetForDates(availableDates) {
 
 function syncFilterBtns() {
   const active = activePresetForDates([...dataDatesSet]);
-  document.querySelectorAll('.cal-filter-btn').forEach((btn) => {
+  document.querySelectorAll('#adInsightsBody .cal-filter-btn').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.range === active);
   });
 }
@@ -1323,13 +1323,14 @@ async function renderAdUtmVisits() {
   const requestId = ++adUtmRequestId;
   const range = adUtmRange();
   try {
-    const params = new URLSearchParams({ since: range[0].toISOString(), until: range[1].toISOString() });
+    // Facebook tab: Facebook ad visitors only (GPT search / Google Ads have their own tabs).
+    const params = new URLSearchParams({ since: range[0].toISOString(), until: range[1].toISOString(), source: 'facebook' });
     const res = await fetch(`/api/ad-utm-visits?${params.toString()}`);
     const data = await res.json();
     if (requestId !== adUtmRequestId) return; // a newer filter change already re-rendered
     renderUtmTable(tbody, data.utmCampaigns || [], () => range, 'ยังไม่มีผู้เข้าชมจากโฆษณาในช่วงเวลานี้', { withScroll: true });
   } catch (e) {
-    if (requestId === adUtmRequestId) tbody.innerHTML = '<tr><td colspan="11">โหลดข้อมูลผู้เข้าชมไม่สำเร็จ</td></tr>';
+    if (requestId === adUtmRequestId) tbody.innerHTML = '<tr><td colspan="15">โหลดข้อมูลผู้เข้าชมไม่สำเร็จ</td></tr>';
   }
 }
 
@@ -1354,7 +1355,7 @@ function renderAdInsights(entries) {
     const matched = datesInPreset('thisMonth', [...dataDatesSet]);
     filterDates = matched.length ? new Set(matched) : new Set(['__none__']);
     const now = new Date(); calViewYear = now.getFullYear(); calViewMonth = now.getMonth();
-    document.querySelectorAll('.cal-filter-btn').forEach((b) => b.classList.toggle('active', b.dataset.range === 'thisMonth'));
+    document.querySelectorAll('#adInsightsBody .cal-filter-btn').forEach((b) => b.classList.toggle('active', b.dataset.range === 'thisMonth'));
   }
   renderDatePicker();
   applyFiltersAndRender();
@@ -1440,7 +1441,7 @@ document.getElementById('adInsightsRefreshBtn').addEventListener('click', () => 
   renderAdBudgets(true);
 });
 
-document.querySelectorAll('.cal-filter-btn').forEach((btn) => {
+document.querySelectorAll('#adInsightsBody .cal-filter-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
     const mode = btn.dataset.range;
     calAnchorDate = null;
@@ -1461,7 +1462,7 @@ document.querySelectorAll('.cal-filter-btn').forEach((btn) => {
         calViewMonth = view.getMonth();
       }
     }
-    document.querySelectorAll('.cal-filter-btn').forEach((b) => b.classList.toggle('active', b === btn));
+    document.querySelectorAll('#adInsightsBody .cal-filter-btn').forEach((b) => b.classList.toggle('active', b === btn));
     renderDatePicker();
     applyFiltersAndRender();
   });

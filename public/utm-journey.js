@@ -35,8 +35,31 @@ function utmScrollNote(v) {
   if (!v.maxScrollPct) return '';
   const parts = [`เลื่อน ${v.maxScrollPct}%`];
   if (v.dealerCtaClicked) parts.push('กดปุ่มหาตัวแทน');
-  else if (v.dealerCtaSeen) parts.push('เห็นปุ่มหาตัวแทน');
   return ` [${parts.join(', ')}]`;
+}
+
+// Red phone icon (the 📞 emoji is black and disappears on the dark theme).
+const UTM_PHONE_ICON = '<svg class="utm-phone-icon" width="13" height="13" viewBox="0 0 24 24" fill="#ff3b30" style="vertical-align:-2px"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg>';
+
+// Green LINE badge (LINE's own icon colour) — used for LINE-button clicks.
+const UTM_LINE_ICON = '<span class="utm-line-icon" style="display:inline-block;background:#06C755;color:#fff;font:700 10px/1 sans-serif;padding:2px 4px;border-radius:4px;vertical-align:1px">LINE</span>';
+
+// What the visitor actually did: dealer button, ขอราคา ด่วน! (⚡), phone calls
+// (company / dealer) and the LINE button. Only real actions are shown, not
+// "saw / didn't reach the button".
+function utmVisitorActions(session) {
+  const acts = [];
+  if (session.views.some((v) => v.dealerCtaClicked)) acts.push('กดปุ่มหาตัวแทน');
+  if (session.quoteSent) acts.push('✅ ⚡ส่งฟอร์มขอราคาด่วนแล้ว');
+  else if (session.quoteOpened) acts.push('⚡ กดขอราคาด่วน');
+  if (session.callCompany) acts.push(`${UTM_PHONE_ICON} โทรเข้าบริษัท`);
+  if (session.callDealer) acts.push(`${UTM_PHONE_ICON} โทรหาตัวแทน`);
+  if (session.lineClicked) acts.push(`${UTM_LINE_ICON} กด LINE`);
+  if (!acts.length) return null;
+  const el = document.createElement('strong');
+  el.className = 'utm-visitor-actions';
+  el.innerHTML = ` ${acts.join(' · ')} `;
+  return el;
 }
 
 async function loadUtmSessionJourney(row, [since, until]) {
@@ -69,27 +92,28 @@ function renderUtmPageSummary(sessions) {
     .join(' · ');
   line.appendChild(text);
 
-  const seen = sessions.filter((s) => s.views.some((v) => v.dealerCtaSeen)).length;
   const clicked = sessions.filter((s) => s.views.some((v) => v.dealerCtaClicked)).length;
-  const tracked = sessions.filter((s) => s.views.some((v) => v.maxScrollPct)).length;
+  const quoteOpened = sessions.filter((s) => s.quoteOpened || s.quoteSent).length;
+  const quoteSent = sessions.filter((s) => s.quoteSent).length;
+  const callCompany = sessions.filter((s) => s.callCompany).length;
+  const callDealer = sessions.filter((s) => s.callDealer).length;
+  const lineClicked = sessions.filter((s) => s.lineClicked).length;
   const frag = document.createDocumentFragment();
   frag.appendChild(line);
-  if (tracked) {
-    const ctaLine = document.createElement('div');
-    ctaLine.className = 'utm-journey-line utm-journey-summary';
-    ctaLine.textContent = `ปุ่มหาตัวแทน (จาก ${utmFmtNum(tracked)} คนที่วัดระยะเลื่อนได้): เห็น ${utmFmtNum(seen)} คน · กด ${utmFmtNum(clicked)} คน`;
-    frag.appendChild(ctaLine);
-  }
+  const ctaLine = document.createElement('div');
+  ctaLine.className = 'utm-journey-line utm-journey-summary';
+  ctaLine.innerHTML = `กดปุ่มหาตัวแทน ${utmFmtNum(clicked)} คน · ⚡ กดขอราคาด่วน ${utmFmtNum(quoteOpened)} คน (✅ ⚡ส่งฟอร์ม ${utmFmtNum(quoteSent)} คน) · ${UTM_PHONE_ICON} โทรเข้าบริษัท ${utmFmtNum(callCompany)} คน · ${UTM_PHONE_ICON} โทรหาตัวแทน ${utmFmtNum(callDealer)} คน · ${UTM_LINE_ICON} กด LINE ${utmFmtNum(lineClicked)} คน`;
+  frag.appendChild(ctaLine);
   return frag;
 }
 
-// withScroll adds scroll-depth / dealer-button columns (Ads page). Those are
-// counted only over visitors whose scroll was measured, so "–" means none were.
+// withScroll adds scroll-depth, dealer-button and ⚡ ขอราคาด่วน columns (Ads page).
+// Scroll / dealer button exist only for measured visitors, so "–" means none were.
 function utmScrollCells(r) {
-  if (!r.scrollTracked) return ['–', '–', '–'];
-  const of = ` / ${utmFmtNum(r.scrollTracked)}`;
+  const acts = [r.quoteClicked, r.quoteSent, r.callCompany, r.callDealer, r.lineClicked].map((n) => utmFmtNum(n || 0));
+  if (!r.scrollTracked) return ['–', '–', ...acts];
   const each = (r.scrollList || []).map((p) => `${p}%`).join(' · ');
-  return [each, `${utmFmtNum(r.ctaSeen)}${of}`, `${utmFmtNum(r.ctaClicked)}${of}`];
+  return [each, utmFmtNum(r.ctaClicked), ...acts];
 }
 
 // One visitor's furthest scroll across their pages + what happened with the
@@ -105,15 +129,12 @@ function utmVisitorScrollBadge(views) {
   fill.style.width = `${pct}%`;
   bar.appendChild(fill);
   badge.appendChild(bar);
-  let cta = 'ไม่ถึงปุ่มหาตัวแทน';
-  if (views.some((v) => v.dealerCtaClicked)) cta = 'กดปุ่มหาตัวแทน';
-  else if (views.some((v) => v.dealerCtaSeen)) cta = 'เห็นปุ่มหาตัวแทน';
-  badge.appendChild(document.createTextNode(` เลื่อน ${pct}% · ${cta} `));
+  badge.appendChild(document.createTextNode(` เลื่อน ${pct}% `));
   return badge;
 }
 
 function renderUtmTable(tbody, rows, getRange, emptyText, { withScroll = false } = {}) {
-  const colCount = withScroll ? 11 : 8;
+  const colCount = withScroll ? 15 : 8;
   tbody.innerHTML = '';
   if (!rows.length) {
     const tr = document.createElement('tr');
@@ -184,6 +205,8 @@ function renderUtmTable(tbody, rows, getRange, emptyText, { withScroll = false }
               line.appendChild(label);
               const badge = utmVisitorScrollBadge(s.views);
               if (badge) line.appendChild(badge);
+              const actions = utmVisitorActions(s);
+              if (actions) line.appendChild(actions);
               const path = document.createElement('span');
               path.textContent = s.views.map((v, j) => {
                 const name = `${utmViewLabel(v)}${utmScrollNote(v)}`;

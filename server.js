@@ -16,6 +16,7 @@ import { registerCampaigns } from './lib/campaigns.js';
 import { receiptLog } from './lib/metaReceipts.js';
 import { registerTabTracker } from './lib/tabTracker.js';
 import { featureReport } from './lib/featureTracker.js';
+import { registerSearchAds } from './lib/searchAds.js';
 import { judgeContactIntent } from './lib/contactIntent.js';
 import { calendarEvent, nextDay } from './lib/calendarEvent.js';
 
@@ -1604,27 +1605,38 @@ app.get('/api/ad-utm-visits', async (req, res) => {
   try {
     const { rows } = await tasakiWebPool.query(`
       SELECT "utmSource" AS source, "utmMedium" AS medium, "utmCampaign" AS campaign, "utmContent" AS content,
-        count(*)::int AS views, count(DISTINCT "sessionId")::int AS sessions,
+        count(*)::int AS views, count(DISTINCT "PageView"."sessionId")::int AS sessions,
+        -- ขอราคา ด่วน! (⚡): visitors who opened or sent the quote form.
+        count(DISTINCT quote."sessionId")::int AS "quoteClicked",
+        count(DISTINCT qsent."sessionId")::int AS "quoteSent",
+        count(DISTINCT callco."sessionId")::int AS "callCompany",
+        count(DISTINCT calldl."sessionId")::int AS "callDealer",
+        count(DISTINCT line."sessionId")::int AS "lineClicked",
         min("createdAt") AS "firstSeen", max("createdAt") AS "lastSeen",
         -- Scroll depth only exists from 2026-09-29 16:17 on; 0 = not measured.
-        count(DISTINCT "sessionId") FILTER (WHERE "maxScrollPct" > 0)::int AS "scrollTracked",
+        count(DISTINCT "PageView"."sessionId") FILTER (WHERE "maxScrollPct" > 0)::int AS "scrollTracked",
         round(avg("maxScrollPct") FILTER (WHERE "maxScrollPct" > 0))::int AS "avgScrollPct",
-        count(DISTINCT "sessionId") FILTER (WHERE "dealerCtaSeen")::int AS "ctaSeen",
-        count(DISTINCT "sessionId") FILTER (WHERE "dealerCtaClicked")::int AS "ctaClicked"
-      FROM "PageView" WHERE "createdAt" >= $1 AND "createdAt" <= $2 AND "utmMedium" = 'paid'
+        count(DISTINCT "PageView"."sessionId") FILTER (WHERE "dealerCtaSeen")::int AS "ctaSeen",
+        count(DISTINCT "PageView"."sessionId") FILTER (WHERE "dealerCtaClicked")::int AS "ctaClicked"
+      FROM "PageView" LEFT JOIN quote ON quote."sessionId" = "PageView"."sessionId"
+        LEFT JOIN callco ON callco."sessionId" = "PageView"."sessionId"
+        LEFT JOIN calldl ON calldl."sessionId" = "PageView"."sessionId"
+        LEFT JOIN line ON line."sessionId" = "PageView"."sessionId"
+        LEFT JOIN qsent ON qsent."sessionId" = "PageView"."sessionId"
+      WHERE "PageView"."createdAt" >= $1 AND "PageView"."createdAt" <= $2 AND ${where}
       GROUP BY "utmSource", "utmMedium", "utmCampaign", "utmContent"
       ORDER BY max("createdAt") DESC
-    `, [since, until]);
+    `, args);
     // Every measured visitor's own furthest scroll, not just the average —
     // a few "didn't scroll at all" visitors and a few "read to the end" ones
     // average out to a middle number nobody actually scrolled to.
     const { rows: perVisitor } = await tasakiWebPool.query(`
       SELECT "utmSource" AS source, "utmMedium" AS medium, "utmCampaign" AS campaign, "utmContent" AS content,
         max("maxScrollPct")::int AS pct
-      FROM "PageView" WHERE "createdAt" >= $1 AND "createdAt" <= $2 AND "utmMedium" = 'paid'
+      FROM "PageView" WHERE "createdAt" >= $1 AND "createdAt" <= $2 AND ${where}
       GROUP BY "utmSource", "utmMedium", "utmCampaign", "utmContent", "sessionId"
       HAVING max("maxScrollPct") > 0
-    `, [since, until]);
+    `, args);
     const keyOf = (r) => [r.source, r.medium, r.campaign, r.content].join('\u0000');
     const lists = new Map();
     perVisitor.forEach((r) => {
@@ -1694,8 +1706,19 @@ app.get('/api/ad-budgets', async (req, res) => {
 });
 
 app.get('/api/ad-funnel', async (req, res) => {
+  // One ad network only (facebook / chatgpt / google), any utm_medium — Google
+  // Ads tags clicks utm_medium=cpc. Without it: every utm_medium=paid visit.
+  const source = typeof req.query.source === 'string' && /^[a-z0-9_.-]{1,40}$/i.test(req.query.source) ? req.query.source : null;
+  const where = source ? `"utmSource" = $3` : `"utmMedium" = 'paid'`;
+  const args = source ? [since, until, source] : [since, until];
   const { campaign } = req.query;
   const since = typeof req.query.since === 'string' ? req.query.since : '';
+      WITH quote AS (SELECT DISTINCT "sessionId" FROM "ClickEvent" WHERE label IN ('quote-open', 'quote-sent') AND "createdAt" >= $1),
+        -- 📞 phone buttons: company number (floating phone icon) / a dealer's number.
+        callco AS (SELECT DISTINCT "sessionId" FROM "ClickEvent" WHERE label = 'FloatingContact:Phone' AND "createdAt" >= $1),
+        calldl AS (SELECT DISTINCT "sessionId" FROM "ClickEvent" WHERE label LIKE 'DealerContact:phone:%' AND "createdAt" >= $1),
+        line AS (SELECT DISTINCT "sessionId" FROM "ClickEvent" WHERE label = 'FloatingContact:LINE' AND "createdAt" >= $1),
+        qsent AS (SELECT DISTINCT "sessionId" FROM "ClickEvent" WHERE label = 'quote-sent' AND "createdAt" >= $1)
   const until = typeof req.query.until === 'string' ? req.query.until : '';
   if (!campaign || !/^\d{4}-\d{2}-\d{2}$/.test(since) || !/^\d{4}-\d{2}-\d{2}$/.test(until)) {
     return res.status(400).json({ error: 'campaign, since and until (YYYY-MM-DD) are required' });
@@ -2014,7 +2037,26 @@ app.get('/api/website-utm-sessions', async (req, res) => {
         maxScrollPct: r.maxScrollPct, dealerCtaSeen: r.dealerCtaSeen, dealerCtaClicked: r.dealerCtaClicked,
       });
     }
-    const sessions = [...bySession.entries()].map(([sessionId, views]) => ({ sessionId, views }));
+    // ขอราคา ด่วน! (⚡) per visitor: opened the quote form / sent it.
+    const quote = new Map();
+    if (bySession.size) {
+      const { rows: clicks } = await tasakiWebPool.query(
+        `SELECT "sessionId", label FROM "ClickEvent" WHERE "sessionId" = ANY($1) AND (label IN ('quote-open', 'quote-sent', 'FloatingContact:Phone', 'FloatingContact:LINE') OR label LIKE 'DealerContact:phone:%')`,
+        [[...bySession.keys()]],
+      );
+      for (const c of clicks) {
+        const q = quote.get(c.sessionId) || { quoteOpened: false, quoteSent: false, callCompany: false, callDealer: false, lineClicked: false };
+        if (c.label === 'quote-open') q.quoteOpened = true;
+        if (c.label === 'quote-sent') q.quoteSent = true;
+        if (c.label === 'FloatingContact:Phone') q.callCompany = true;
+        if (c.label.startsWith('DealerContact:phone:')) q.callDealer = true;
+        if (c.label === 'FloatingContact:LINE') q.lineClicked = true;
+        quote.set(c.sessionId, q);
+      }
+    }
+    const sessions = [...bySession.entries()].map(([sessionId, views]) => ({
+      sessionId, views, ...(quote.get(sessionId) || { quoteOpened: false, quoteSent: false, callCompany: false, callDealer: false, lineClicked: false }),
+    }));
     res.json({ sessions });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
@@ -2116,6 +2158,20 @@ app.post('/api/page-video-insights', async (req, res) => {
       fetchedAt: new Date(),
     };
     const row = await prisma.pageVideoInsight.upsert({
+// She confirms a TikTok clip sent to the app's inbox was posted (📥 → ✓ กึ่งออโต้).
+app.patch('/api/auto-post-log/:id', async (req, res) => {
+  try {
+    if (req.body?.status !== 'success') return res.status(400).json({ error: 'only status=success is allowed' });
+    const row = await prisma.autoPostLog.findUnique({ where: { id: req.params.id } });
+    if (!row) return res.status(404).json({ error: 'not found' });
+    if (row.status !== 'inbox') return res.status(400).json({ error: 'only inbox rows can be confirmed' });
+    // "confirmed" = semi-auto: the system sent it, she pressed post in the app.
+    await prisma.autoPostLog.update({ where: { id: row.id }, data: { status: 'confirmed', errorMessage: 'ระบบส่งคลิปเข้าแอปให้ แล้ว Nungning กดโพสต์ในแอปเอง' } });
+    invalidateCache('auto-post-log');
+    res.json({ ok: true });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
       where: { videoId: String(videoId) },
       create: { videoId: String(videoId), ...data },
       update: data,
@@ -2406,3 +2462,4 @@ const PORT = process.env.PORT || 5050;
 app.listen(PORT, () => console.log(`Dashboard running at http://localhost:${PORT}`));
 
 export default app;
+registerSearchAds(app, { prisma });

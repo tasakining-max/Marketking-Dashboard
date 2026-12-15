@@ -12,7 +12,7 @@ const DIR = '/mnt/newdisk/www/Marketking-Dashboard';
 // (and its website bot login) runs on the Mac, and TRACKER_KEY stays Mac-only
 // so page-tracking reads remain private. The Meta receipts mail job runs only
 // on the Mac (headless Chrome, 09:00), so its settings aren't needed there.
-const SERVER_MAY_SKIP = new Set(['PORT', 'AGENT_RUNNER', 'TASAKI_WEB_BOT_EMAIL', 'TASAKI_WEB_BOT_PASSWORD', 'TRACKER_KEY', 'META_RECEIPTS_TO']);
+const SERVER_MAY_SKIP = new Set(['PORT', 'AGENT_RUNNER', 'TASAKI_WEB_BOT_EMAIL', 'TASAKI_WEB_BOT_PASSWORD', 'TRACKER_KEY', 'META_RECEIPTS_TO', 'OPENAI_ADS_API_KEY']);
 
 function parse(text) {
   const out = {};
