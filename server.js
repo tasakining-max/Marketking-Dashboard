@@ -14,6 +14,7 @@ import multer from 'multer';
 import { registerAgentTeam } from './lib/agentTeam.js';
 import { registerCampaigns } from './lib/campaigns.js';
 import { registerSearchAds } from './lib/searchAds.js';
+import { registerOrganicVisits } from './lib/organicVisits.js';
 import { receiptLog } from './lib/metaReceipts.js';
 import { registerTabTracker } from './lib/tabTracker.js';
 import { featureReport } from './lib/featureTracker.js';
@@ -2408,6 +2409,7 @@ registerTabTracker(app, { prisma });
 registerAgentTeam(app, { prisma, invalidateCache, tasakiWebPool });
 registerCampaigns(app, { prisma, tasakiWebPool });
 registerSearchAds(app, { prisma });
+registerOrganicVisits(app, { pool: tasakiWebPool });
 
 // ─── Start ────────────────────────────────────────────────────────────────────
 // Where the money went by age group and by placement (Feed, Stories,

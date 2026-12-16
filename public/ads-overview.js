@@ -12,6 +12,11 @@
     { id: 'google', label: '🔎 Google Ads' },
     { id: 'chatgpt', label: '💬 GPT search' },
   ];
+  // Free channels: no ad spend, found the site by themselves (lib/organicVisits.js).
+  const FREE = [
+    { id: 'google-seo', label: '🌐 Google Search (SEO)', note: 'ค้นเจอเว็บเองใน Google · เว็บติดอันดับอยู่แล้ว' },
+    { id: 'gemini', label: '✨ Gemini (AI แนะนำ)', note: 'Gemini ส่งลิงก์เว็บเราให้ · AI แนะนำอยู่แล้ว' },
+  ];
   let range = 'today';
   let request = 0;
 
@@ -56,14 +61,15 @@
     body.innerHTML = '<p class="key-messages-hint">กำลังโหลด…</p>';
     const q = (extra) => new URLSearchParams({ since: b.since.toISOString(), until: b.until.toISOString(), ...extra });
     try {
-      const [fb, search, paid, google] = await Promise.all([
+      const [fb, search, paid, google, organic] = await Promise.all([
         getJson('/api/ad-insights'),
         getJson('/api/search-ads'),
         getJson(`/api/ad-utm-visits?${q({})}`), // every utm_medium=paid visit (Facebook, IG, GPT)
         getJson(`/api/ad-utm-visits?${q({ source: 'google' })}`), // Google tags its clicks utm_medium=cpc
+        getJson(`/api/organic-visits?${q({})}`),
       ]);
       if (id !== request) return;
-      const t = Object.fromEntries(CHANNELS.map((c) => [c.id, empty()]));
+      const t = Object.fromEntries([...CHANNELS, ...FREE].map((c) => [c.id, empty()]));
       const inDays = (day) => day >= b.from && day <= b.to;
 
       for (const e of fb.entries || []) {
@@ -81,6 +87,7 @@
       };
       for (const r of paid.utmCampaigns || []) addVisits(r.source === 'chatgpt' ? 'chatgpt' : r.source === 'google' ? 'google' : 'facebook', r);
       for (const r of google.utmCampaigns || []) if (r.medium !== 'paid') addVisits('google', r);
+      for (const r of organic.channels || []) if (t[r.channel]) addVisits(r.channel, r);
 
       render(t, b);
     } catch (e) {
@@ -92,6 +99,10 @@
     const total = empty();
     for (const c of CHANNELS) for (const k of Object.keys(total)) total[k] += t[c.id][k];
     const contacts = (x) => x.quoteSent + x.callCompany + x.callDealer + x.line;
+    const all = empty();
+    for (const c of [...CHANNELS, ...FREE]) for (const k of Object.keys(all)) all[k] += t[c.id][k];
+    const free = empty();
+    for (const c of FREE) for (const k of Object.keys(free)) free[k] += t[c.id][k];
 
     const tile = (label, value, sub) => `<div class="ads-stat-tile"><p class="ads-stat-label">${esc(label)}</p><p class="ads-stat-value">${value}</p>${sub ? `<p class="ads-stat-sub">${sub}</p>` : ''}</div>`;
     let html = `<p class="key-messages-hint">ช่วง ${esc(b.from === b.to ? b.from : `${b.from} ถึง ${b.to}`)} (เวลาไทย)</p>`;
@@ -99,7 +110,8 @@
     html += tile('ค่าโฆษณารวม', baht(total.spend), CHANNELS.map((c) => `${c.label.split(' ')[0]} ${baht(t[c.id].spend)}`).join(' · '));
     html += tile('คนเข้าเว็บจากแอด', num(total.visitors), `คลิกแอด ${num(total.clicks)}`);
     html += tile('✅ ⚡ส่งฟอร์มขอราคา', num(total.quoteSent), `ต้นทุนต่อฟอร์ม ${per(total.spend, total.quoteSent)}`);
-    html += tile('ลูกค้าติดต่อรวม', num(contacts(total)), `ฟอร์ม + โทร + LINE · ต้นทุนต่อคน ${per(total.spend, contacts(total))}`);
+    html += tile('ลูกค้าติดต่อจากแอด', num(contacts(total)), `ฟอร์ม + โทร + LINE · ต้นทุนต่อคน ${per(total.spend, contacts(total))}`);
+    html += tile('ลูกค้าติดต่อจากช่องทางฟรี', num(contacts(free)), `Google Search + Gemini · ฟอร์ม ${num(free.quoteSent)} · เข้าเว็บ ${num(free.visitors)} คน`);
     html += '</div>';
 
     const row = (label, x, cls = '') => `<tr class="${cls}"><td>${label}</td>
@@ -117,9 +129,12 @@
       <th class="sa-r" title="ส่งฟอร์ม + โทร + LINE">ติดต่อรวม</th><th class="sa-r">ต้นทุนต่อฟอร์ม</th><th class="sa-r">ต้นทุนต่อคนติดต่อ</th>
     </tr></thead><tbody>
       ${CHANNELS.map((c) => row(c.label, t[c.id])).join('')}
-      ${row('<strong>รวมทุกช่องทาง</strong>', total, 'ov-total')}
+      ${row('<strong>รวมแอด</strong>', total, 'ov-total')}
+      <tr class="ov-group"><td colspan="16">ช่องทางฟรี (ไม่ได้จ่ายค่าแอด)</td></tr>
+      ${FREE.map((c) => row(`${c.label}<br><span class="ov-note">${esc(c.note)}</span>`, t[c.id])).join('')}
+      ${row('<strong>รวมทั้งหมด (แอด + ฟรี)</strong>', all, 'ov-total')}
     </tbody></table></div>`;
-    html += '<p class="key-messages-hint">ค่าโฆษณา คนเห็นแอด และคลิก มาจากแต่ละแพลตฟอร์ม ส่วนคนเข้าเว็บ ส่งฟอร์ม โทร และ LINE นับจากระบบของเว็บเอง (ลิงก์แอดที่ติด utm) — ลูกค้าที่ค้นเจอเว็บเองโดยไม่ผ่านแอดไม่นับในหน้านี้ · "กดโทร / LINE" คือกดปุ่ม ไม่ได้แปลว่าคุยกันแล้ว · ค่าโฆษณา GPT ของวันล่าสุดอาจยังเป็น ฿0 จนกว่า OpenAI จะอัปเดต</p>';
+    html += '<p class="key-messages-hint">ค่าโฆษณา คนเห็นแอด และคลิก มาจากแต่ละแพลตฟอร์ม ส่วนคนเข้าเว็บ ส่งฟอร์ม โทร และ LINE นับจากระบบของเว็บเอง (ลิงก์แอดที่ติด utm) — ช่องทางฟรีนับคนที่เข้าเว็บโดยไม่มีแท็กแอด แยกตามเว็บที่ส่งมา (google.com = Google Search, gemini.google.com = Gemini) ลูกค้าที่ไปทัก LINE เองโดยไม่กดปุ่มบนเว็บจะไม่ถูกนับ · "กดโทร / LINE" คือกดปุ่ม ไม่ได้แปลว่าคุยกันแล้ว · ค่าโฆษณา GPT ของวันล่าสุดอาจยังเป็น ฿0 จนกว่า OpenAI จะอัปเดต</p>';
     body.innerHTML = html;
   }
 
