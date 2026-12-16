@@ -109,9 +109,9 @@
     html += '<div class="ads-stat-grid">';
     html += tile('ค่าโฆษณารวม', baht(total.spend), CHANNELS.map((c) => `${c.label.split(' ')[0]} ${baht(t[c.id].spend)}`).join(' · '));
     html += tile('คนเข้าเว็บจากแอด', num(total.visitors), `คลิกแอด ${num(total.clicks)}`);
-    html += tile('✅ ⚡ส่งฟอร์มขอราคา', num(total.quoteSent), `ต้นทุนต่อฟอร์ม ${per(total.spend, total.quoteSent)}`);
-    html += tile('ลูกค้าติดต่อจากแอด', num(contacts(total)), `ฟอร์ม + โทร + LINE · ต้นทุนต่อคน ${per(total.spend, contacts(total))}`);
-    html += tile('ลูกค้าติดต่อจากช่องทางฟรี', num(contacts(free)), `Google Search + Gemini · ฟอร์ม ${num(free.quoteSent)} · เข้าเว็บ ${num(free.visitors)} คน`);
+    html += tile('✅ ⚡ขอราคาสำเร็จ', num(total.quoteSent), `ต้นทุนต่อคน ${per(total.spend, total.quoteSent)}`);
+    html += tile('ลูกค้าติดต่อจากแอด', num(contacts(total)), `ขอราคาสำเร็จ + โทร + LINE · ต้นทุนต่อคน ${per(total.spend, contacts(total))}`);
+    html += tile('ลูกค้าติดต่อจากช่องทางฟรี', num(contacts(free)), `Google Search + Gemini · ขอราคาสำเร็จ ${num(free.quoteSent)} · เข้าเว็บ ${num(free.visitors)} คน`);
     html += '</div>';
 
     const row = (label, x, cls = '') => `<tr class="${cls}"><td>${label}</td>
@@ -124,9 +124,9 @@
     html += `<div class="ads-table-wrap"><table class="ads-table sa-table ov-table"><thead><tr>
       <th>ช่องทาง</th><th class="sa-r">ค่าโฆษณา</th><th class="sa-r">คนเห็นแอด</th><th class="sa-r">คลิก</th><th class="sa-r">CTR</th><th class="sa-r">ต่อคลิก</th>
       <th class="sa-r">คนเข้าเว็บ</th><th class="sa-r">ต่อคนเข้าเว็บ</th>
-      <th class="sa-r" title="จำนวนคนที่กดปุ่มหาตัวแทน">กดหาตัวแทน</th><th class="sa-r" title="กดปุ่ม ขอราคา ด่วน! แล้วฟอร์มเด้งขึ้น — นับทุกคนที่เปิดฟอร์ม ไม่ว่าจะส่งหรือไม่ (คนที่ส่งสำเร็จดูช่อง ✅ ส่งฟอร์ม)">เปิดฟอร์ม (ยังไม่ใช่ส่ง)</th>
-      <th class="sa-r" title="กรอกฟอร์มขอราคาด่วนแล้วส่งสำเร็จ">✅ ส่งฟอร์ม</th><th class="sa-r" title="โทรเข้าบริษัท + โทรหาตัวแทน">โทร</th><th class="sa-r">LINE</th>
-      <th class="sa-r" title="ส่งฟอร์ม + โทร + LINE">ติดต่อรวม</th><th class="sa-r">ต้นทุนต่อฟอร์ม</th><th class="sa-r">ต้นทุนต่อคนติดต่อ</th>
+      <th class="sa-r" title="จำนวนคนที่กดปุ่มหาตัวแทน">กดหาตัวแทน</th><th class="sa-r" title="กดปุ่ม ขอราคา ด่วน! แล้วฟอร์มเด้งขึ้น — นับทุกคนที่เปิดฟอร์ม ไม่ว่าจะส่งหรือไม่ (คนที่ส่งสำเร็จดูช่อง ✅ ส่งฟอร์ม)">กด ⚡ปุ่มขอราคาด่วน</th>
+      <th class="sa-r" title="กรอกฟอร์มขอราคาด่วนแล้วส่งสำเร็จ">✅ ⚡ขอราคาสำเร็จ</th><th class="sa-r" title="โทรเข้าบริษัท + โทรหาตัวแทน">โทร</th><th class="sa-r">LINE</th>
+      <th class="sa-r" title="ขอราคาสำเร็จ + โทร + LINE">ติดต่อรวม</th><th class="sa-r">ต้นทุนต่อขอราคาสำเร็จ</th><th class="sa-r">ต้นทุนต่อคนติดต่อ</th>
     </tr></thead><tbody>
       ${CHANNELS.map((c) => row(c.label, t[c.id])).join('')}
       ${row('<strong>รวมแอด</strong>', total, 'ov-total')}
