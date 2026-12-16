@@ -20,6 +20,7 @@
   .sa-block h3 { margin: 0 0 4px; }
   .sa-table th.sa-r, .sa-table td.sa-r { text-align: right; font-variant-numeric: tabular-nums; }
   .sa-terms { margin-top: 12px; }
+  .ov-table tr.ov-total td { border-top: 2px solid var(--border, #ccc); font-weight: 600; }
   .sa-terms summary { cursor: pointer; color: var(--muted); font-size: 13px; }
 </style>
 </head>
@@ -42,11 +43,34 @@
 
   <main class="report-main ads-main">
     <div class="ads-tabs" role="tablist" aria-label="หน้า Ads">
+      <button type="button" class="ads-tab" role="tab" id="adsTabBtnOverview" data-tab="overview" aria-selected="false">📊 รวม</button>
       <button type="button" class="ads-tab" role="tab" id="adsTabBtnFacebook" data-tab="facebook" aria-selected="false">📘 Facebook</button>
       <button type="button" class="ads-tab" role="tab" id="adsTabBtnChatgpt" data-tab="chatgpt" aria-selected="false">💬 GPT search</button>
       <button type="button" class="ads-tab" role="tab" id="adsTabBtnGoogle" data-tab="google" aria-selected="false">🔎 Google Ads</button>
       <button type="button" class="ads-tab" role="tab" id="adsTabBtnLog" data-tab="log" aria-selected="false">📝 Ad log</button>
       <button type="button" class="ads-tab active" role="tab" id="adsTabBtnCampaign" data-tab="campaign" aria-selected="true">🎯 เตรียมแคมเปญ</button>
+    </div>
+
+    <div id="adsPanelOverview" class="ads-panel" data-panel="overview" role="tabpanel" aria-labelledby="adsTabBtnOverview" hidden>
+    <section class="report-section">
+      <div class="report-section-header">
+        <h2>📊 รวมผลลัพธ์และค่าโฆษณาทุกช่องทาง</h2>
+        <div class="report-nav">
+          <button class="report-nav-btn" type="button" data-ov-refresh title="โหลดใหม่">🔄</button>
+        </div>
+      </div>
+      <div class="ads-filter-row">
+        <div class="cal-filter-group" role="group" aria-label="กรองช่วงเวลา" data-ov-range-group>
+          <button type="button" class="cal-filter-btn active" data-ov-range="today">วันนี้</button>
+          <button type="button" class="cal-filter-btn" data-ov-range="yesterday">เมื่อวาน</button>
+          <button type="button" class="cal-filter-btn" data-ov-range="last7">7 วัน</button>
+          <button type="button" class="cal-filter-btn" data-ov-range="thisMonth">เดือนนี้</button>
+          <button type="button" class="cal-filter-btn" data-ov-range="lastMonth">เดือนที่แล้ว</button>
+          <button type="button" class="cal-filter-btn" data-ov-range="all">ทั้งหมด</button>
+        </div>
+      </div>
+      <div data-ov-body><p class="key-messages-hint">กำลังโหลด…</p></div>
+    </section>
     </div>
 
     <div id="adsPanelCampaign" class="ads-panel" data-panel="campaign" role="tabpanel" aria-labelledby="adsTabBtnCampaign">
@@ -319,6 +343,7 @@
   <script src="ads.js?v=20261215-tabs3"></script>
   <script src="campaign.js?v=20261215"></script>
   <script src="search-ads.js?v=20261215e"></script>
+  <script src="ads-overview.js?v=20261216"></script>
   <script src="tab-tracker.js"></script>
 <script src="sync-alert.js?v=20261123"></script>
 </body>
