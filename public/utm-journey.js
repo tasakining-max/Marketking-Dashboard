@@ -51,7 +51,7 @@ function utmVisitorActions(session) {
   const acts = [];
   if (session.views.some((v) => v.dealerCtaClicked)) acts.push('กดปุ่มหาตัวแทน');
   if (session.quoteSent) acts.push('✅ ⚡ส่งฟอร์มขอราคาด่วนแล้ว');
-  else if (session.quoteOpened) acts.push('⚡ กดขอราคาด่วน');
+  else if (session.quoteOpened) acts.push('เปิดฟอร์มขอราคา แต่ไม่ได้ส่ง');
   if (session.callCompany) acts.push(`${UTM_PHONE_ICON} โทรเข้าบริษัท`);
   if (session.callDealer) acts.push(`${UTM_PHONE_ICON} โทรหาตัวแทน`);
   if (session.lineClicked) acts.push(`${UTM_LINE_ICON} กด LINE`);
@@ -102,7 +102,7 @@ function renderUtmPageSummary(sessions) {
   frag.appendChild(line);
   const ctaLine = document.createElement('div');
   ctaLine.className = 'utm-journey-line utm-journey-summary';
-  ctaLine.innerHTML = `กดปุ่มหาตัวแทน ${utmFmtNum(clicked)} คน · ⚡ กดขอราคาด่วน ${utmFmtNum(quoteOpened)} คน (✅ ⚡ส่งฟอร์ม ${utmFmtNum(quoteSent)} คน) · ${UTM_PHONE_ICON} โทรเข้าบริษัท ${utmFmtNum(callCompany)} คน · ${UTM_PHONE_ICON} โทรหาตัวแทน ${utmFmtNum(callDealer)} คน · ${UTM_LINE_ICON} กด LINE ${utmFmtNum(lineClicked)} คน`;
+  ctaLine.innerHTML = `กดปุ่มหาตัวแทน ${utmFmtNum(clicked)} คน · เปิดฟอร์มขอราคา ${utmFmtNum(quoteOpened)} คน (✅ ส่งสำเร็จ ${utmFmtNum(quoteSent)} คน) · ${UTM_PHONE_ICON} โทรเข้าบริษัท ${utmFmtNum(callCompany)} คน · ${UTM_PHONE_ICON} โทรหาตัวแทน ${utmFmtNum(callDealer)} คน · ${UTM_LINE_ICON} กด LINE ${utmFmtNum(lineClicked)} คน`;
   frag.appendChild(ctaLine);
   return frag;
 }
