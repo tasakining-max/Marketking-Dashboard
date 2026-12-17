@@ -16,6 +16,11 @@
   const FREE = [
     { id: 'google-seo', label: '🌐 Google Search (SEO)', note: 'ค้นเจอเว็บเองใน Google · เว็บติดอันดับอยู่แล้ว' },
     { id: 'gemini', label: '✨ Gemini (AI แนะนำ)', note: 'Gemini ส่งลิงก์เว็บเราให้ · AI แนะนำอยู่แล้ว' },
+    { id: 'ai-other', label: '🤖 AI อื่น', note: 'ChatGPT / Copilot / Perplexity / Claude แนะนำเว็บเราเอง (ไม่ใช่แอด GPT)' },
+    { id: 'search-other', label: '🔍 Search อื่น', note: 'Bing / Yahoo / DuckDuckGo ฯลฯ ค้นเจอเว็บเอง' },
+    { id: 'social', label: '📱 โพสต์โซเชียล', note: 'กดลิงก์จากโพสต์ปกติ Facebook / IG / YouTube / TikTok / LINE (ไม่ใช่แอด)' },
+    { id: 'referral', label: '🔗 เว็บอื่นลิงก์มา', note: 'เว็บตัวแทน / เว็บอื่นที่มีลิงก์มาเว็บเรา' },
+    { id: 'direct', label: '⌨️ เข้าเว็บตรง', note: 'พิมพ์ชื่อเว็บเอง / บุ๊กมาร์ก / กดลิงก์ในแชท LINE · ไม่รู้ที่มา' },
   ];
   let range = 'today';
   let request = 0;
@@ -111,7 +116,7 @@
     html += tile('คนเข้าเว็บจากแอด', num(total.visitors), `คลิกแอด ${num(total.clicks)}`);
     html += tile('✅ ⚡ขอราคาสำเร็จ', num(total.quoteSent), `ต้นทุนต่อคน ${per(total.spend, total.quoteSent)}`);
     html += tile('ลูกค้าติดต่อจากแอด', num(contacts(total)), `ขอราคาสำเร็จ + โทร + LINE · ต้นทุนต่อคน ${per(total.spend, contacts(total))}`);
-    html += tile('ลูกค้าติดต่อจากช่องทางฟรี', num(contacts(free)), `Google Search + Gemini · ขอราคาสำเร็จ ${num(free.quoteSent)} · เข้าเว็บ ${num(free.visitors)} คน`);
+    html += tile('ลูกค้าติดต่อจากช่องทางฟรี', num(contacts(free)), `ทุกช่องทางที่ไม่ได้จ่ายค่าแอด · ขอราคาสำเร็จ ${num(free.quoteSent)} · เข้าเว็บ ${num(free.visitors)} คน`);
     html += '</div>';
 
     const row = (label, x, cls = '') => `<tr class="${cls}"><td>${label}</td>
@@ -134,7 +139,7 @@
       ${FREE.map((c) => row(`${c.label}<br><span class="ov-note">${esc(c.note)}</span>`, t[c.id])).join('')}
       ${row('<strong>รวมทั้งหมด (แอด + ฟรี)</strong>', all, 'ov-total')}
     </tbody></table></div>`;
-    html += '<p class="key-messages-hint">ค่าโฆษณา คนเห็นแอด และคลิก มาจากแต่ละแพลตฟอร์ม ส่วนคนเข้าเว็บ ส่งฟอร์ม โทร และ LINE นับจากระบบของเว็บเอง (ลิงก์แอดที่ติด utm) — ช่องทางฟรีนับคนที่เข้าเว็บโดยไม่มีแท็กแอด แยกตามเว็บที่ส่งมา (google.com = Google Search, gemini.google.com = Gemini) ลูกค้าที่ไปทัก LINE เองโดยไม่กดปุ่มบนเว็บจะไม่ถูกนับ · "กดโทร / LINE" คือกดปุ่ม ไม่ได้แปลว่าคุยกันแล้ว · ค่าโฆษณา GPT ของวันล่าสุดอาจยังเป็น ฿0 จนกว่า OpenAI จะอัปเดต</p>';
+    html += '<p class="key-messages-hint">ค่าโฆษณา คนเห็นแอด และคลิก มาจากแต่ละแพลตฟอร์ม ส่วนคนเข้าเว็บ ส่งฟอร์ม โทร และ LINE นับจากระบบของเว็บเอง (ลิงก์แอดที่ติด utm) — ช่องทางฟรีนับคนที่เข้าเว็บโดยไม่มีแท็กแอด แยกตามเว็บที่ส่งมา (google.com = Google Search, gemini.google.com = Gemini, bing.com = Search อื่น, facebook.com/l.facebook.com = โพสต์โซเชียล, ไม่มีที่มา = เข้าเว็บตรง) ลูกค้าที่ไปทัก LINE เองโดยไม่กดปุ่มบนเว็บจะไม่ถูกนับ · "กดโทร / LINE" คือกดปุ่ม ไม่ได้แปลว่าคุยกันแล้ว · ค่าโฆษณา GPT ของวันล่าสุดอาจยังเป็น ฿0 จนกว่า OpenAI จะอัปเดต</p>';
     body.innerHTML = html;
   }
 

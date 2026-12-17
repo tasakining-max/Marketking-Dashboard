@@ -626,7 +626,8 @@ app.put('/api/cards/reorder', async (req, res) => {
       if (card.column !== column) {
         data.column = column;
         if (column === 'published') {
-          data.publishedAt = now;
+          // a scheduled clip belongs on its posting day in the calendar, not on the day it was moved
+          data.publishedAt = card.scheduledPublishAt && new Date(card.scheduledPublishAt) > new Date() ? new Date(card.scheduledPublishAt).toISOString() : now;
           data.plannedPublishDate = null;
           enteringPublished = true;
         } else if (card.column === 'published') {
@@ -939,7 +940,9 @@ app.patch('/api/cards/:id', async (req, res) => {
     if (column !== undefined) {
       if (!COLUMNS.includes(column)) return res.status(400).json({ error: `column must be one of ${COLUMNS.join(', ')}` });
       if (column === 'published' && card.column !== 'published') {
-        data.publishedAt = new Date().toISOString();
+        // a scheduled clip belongs on its posting day in the calendar, not on the day it was moved
+        const sched = scheduledPublishAt !== undefined ? scheduledPublishAt : card.scheduledPublishAt;
+        data.publishedAt = sched && new Date(sched) > new Date() ? new Date(sched).toISOString() : new Date().toISOString();
         data.plannedPublishDate = null;
         enteringPublished = true;
       } else if (column !== 'published' && card.column === 'published') {
