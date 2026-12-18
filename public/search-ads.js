@@ -23,6 +23,7 @@
     const today = bkkDay();
     if (range === 'all') return true;
     if (range === 'today') return date === today;
+    if (range === 'yesterday') return date === bkkDay(-1);
     if (range === 'last7') return date > bkkDay(-7);
     const month = today.slice(0, 7);
     if (range === 'thisMonth') return date.startsWith(month);
@@ -122,6 +123,7 @@
     const today = bkkDay();
     const month = today.slice(0, 7);
     if (range === 'today') return [startOf(today), now];
+    if (range === 'yesterday') return [startOf(bkkDay(-1)), new Date(startOf(today).getTime() - 1)];
     if (range === 'last7') return [startOf(bkkDay(-6)), now];
     if (range === 'thisMonth') return [startOf(`${month}-01`), now];
     if (range === 'lastMonth') {
